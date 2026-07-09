@@ -1,0 +1,107 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model League {
+  id      Int      @id // ID da API
+  name    String
+  country String?
+  logo    String?
+  teams   Team[]
+}
+
+model Team {
+  id        Int      @id // ID da API
+  name      String
+  logo      String?
+  leagueId  Int
+  budget      Float    @default(50000000) // 50 milhões de Orçamento inicial
+  league      League   @relation(fields: [leagueId], references: [id])
+  contracts   PlayerContract[]
+  homeMatches Match[]    @relation("HomeTeam")
+  awayMatches Match[]    @relation("AwayTeam")
+  saves       SaveGame[] @relation("SaveTeam")
+  manager     Manager?   @relation("TeamManager")
+}
+
+model Manager {
+  id          String   @id @default(uuid())
+  firstName   String
+  lastName    String
+  nickname    String
+  gender      String
+  nationality String
+  birthDate   DateTime
+  avatarUrl   String?
+  teamId      Int      @unique
+  team        Team     @relation("TeamManager", fields: [teamId], references: [id])
+}
+
+model Player {
+  id          Int      @id // ID da API
+  name        String
+  fullName    String?
+  age         Int?
+  nationality String?
+  position    String?
+  photo       String?
+  
+  attributes  PlayerAttributes?
+  contract    PlayerContract?
+}
+
+model PlayerAttributes {
+  id        Int    @id @default(autoincrement())
+  playerId  Int    @unique
+  player    Player @relation(fields: [playerId], references: [id])
+  
+  overall   Int    @default(50)
+  finishing Int    @default(50)
+  shortPass Int    @default(50)
+  longPass  Int    @default(50)
+  dribbling Int    @default(50)
+  pace      Int    @default(50)
+  agility   Int    @default(50)
+  mentality Int    @default(50)
+  heading   Int    @default(50)
+}
+
+model PlayerContract {
+  id        Int    @id @default(autoincrement())
+  playerId  Int    @unique
+  player    Player @relation(fields: [playerId], references: [id])
+  
+  teamId    Int
+  team      Team   @relation(fields: [teamId], references: [id])
+  
+  wage      Float  @default(1000)
+  value     Float  @default(10000)
+  endDate   String? 
+}
+
+model SaveGame {
+  id          String   @id @default(uuid())
+  userTeamId  Int
+  team        Team     @relation("SaveTeam", fields: [userTeamId], references: [id])
+  currentDate DateTime @default(now())
+  matches     Match[]
+}
+
+model Match {
+  id           Int      @id @default(autoincrement())
+  saveGameId   String
+  saveGame     SaveGame @relation(fields: [saveGameId], references: [id], onDelete: Cascade)
+  homeTeamId   Int
+  homeTeam     Team     @relation("HomeTeam", fields: [homeTeamId], references: [id])
+  awayTeamId   Int
+  awayTeam     Team     @relation("AwayTeam", fields: [awayTeamId], references: [id])
+  homeScore    Int?
+  awayScore    Int?
+  played       Boolean  @default(false)
+  round        Int
+}

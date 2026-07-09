@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API-Sports Widget - Ligas</title>
+</head>
+<body>
+    
+    <h2>Ligas - API Sports</h2>
+
+    <!-- O Widget das Ligas -->
+    <api-sports-widget data-type="leagues"></api-sports-widget>
+
+    <!-- Configuration (COLOQUE SUA CHAVE AQUI EM data-key="") -->
+    <api-sports-widget data-type="config"
+      data-key="COLOQUE_SUA_CHAVE_AQUI"
+      data-sport="football"
+      data-lang="en"
+      data-theme="white"
+      data-show-errors="true"
+    ></api-sports-widget>
+
+    <!-- Script obrigatório para os widgets da API-Sports funcionarem -->
+    <script type="module" src="https://widgets.api-sports.io/2.0.0/football.js"></script>
+
+</body>
+</html>
