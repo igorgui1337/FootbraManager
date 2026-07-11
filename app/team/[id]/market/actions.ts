@@ -2,7 +2,9 @@
 import prisma from '../../../../lib/prisma';
 import { revalidatePath } from 'next/cache';
 
-export async function buyPlayer(playerId: number, buyerTeamId: number) {
+const formatCurrency = (val: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(val);
+
+export async function buyPlayer(playerId: number, buyerTeamId: number, proposedWage: number) {
   try {
     return await prisma.$transaction(async (tx) => {
       const contract = await tx.playerContract.findUnique({
@@ -19,6 +21,12 @@ export async function buyPlayer(playerId: number, buyerTeamId: number) {
         throw new Error("Orçamento insuficiente");
       }
 
+      // Regra de negociação de salário: exige 10% de aumento no mínimo
+      const minWage = contract.wage * 1.1;
+      if (proposedWage < minWage) {
+        throw new Error("O jogador recusou sua oferta salarial. Ele exige pelo menos " + formatCurrency(minWage));
+      }
+
       const sellerTeamId = contract.teamId;
 
       // 1. Deduzir orçamento do comprador
@@ -33,10 +41,32 @@ export async function buyPlayer(playerId: number, buyerTeamId: number) {
         data: { budget: { increment: price } }
       });
 
-      // 3. Transferir o contrato
+      // 3. Transferir o contrato e atualizar o salário
       await tx.playerContract.update({
         where: { playerId },
-        data: { teamId: buyerTeamId }
+        data: { 
+          teamId: buyerTeamId,
+          wage: proposedWage
+        }
+      });
+
+      // 4. Registrar Transações
+      await tx.transaction.create({
+        data: {
+          teamId: buyerTeamId,
+          type: "EXPENSE",
+          description: `Contratação de ${contract.player.name}`,
+          amount: price
+        }
+      });
+
+      await tx.transaction.create({
+        data: {
+          teamId: sellerTeamId,
+          type: "INCOME",
+          description: `Venda de ${contract.player.name}`,
+          amount: price
+        }
       });
 
       revalidatePath(`/team/${buyerTeamId}/market`);

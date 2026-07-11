@@ -27,6 +27,8 @@ model Team {
   awayMatches Match[]    @relation("AwayTeam")
   saves       SaveGame[] @relation("SaveTeam")
   manager     Manager?   @relation("TeamManager")
+  transactions Transaction[]
+  news        News[]
 }
 
 model Manager {
@@ -89,6 +91,7 @@ model SaveGame {
   userTeamId  Int
   team        Team     @relation("SaveTeam", fields: [userTeamId], references: [id])
   currentDate DateTime @default(now())
+  gameDate    DateTime @default("2026-07-01T00:00:00Z")
   matches     Match[]
 }
 
@@ -104,4 +107,26 @@ model Match {
   awayScore    Int?
   played       Boolean  @default(false)
   round        Int
+  date         DateTime?
+}
+
+model Transaction {
+  id          Int      @id @default(autoincrement())
+  teamId      Int
+  team        Team     @relation(fields: [teamId], references: [id])
+  type        String   // "INCOME" ou "EXPENSE"
+  description String
+  amount      Float
+  date        DateTime @default(now())
+}
+
+model News {
+  id          Int      @id @default(autoincrement())
+  teamId      Int
+  team        Team     @relation(fields: [teamId], references: [id])
+  title       String
+  content     String
+  type        String   // "INJURY", "TRAINING", "BOARD", "DRAMA"
+  date        DateTime @default(now())
+  isRead      Boolean  @default(false)
 }

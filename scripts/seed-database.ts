@@ -26,7 +26,7 @@ const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 // Ligas principais para extrair (Top 50 podem ser configuradas aqui. Aqui algumas de exemplo para começar)
 const TOP_LEAGUES_IDS = [
-  39,  // Premier League (Teste inicial - Consome aprox. 45 requisições do plano Free)
+  140,  // La Liga (Espanha)
 ];
 
 async function seedLeagues() {
@@ -141,11 +141,13 @@ async function seedPlayersForTeam(teamId: number, page: number = 1) {
           playerId: p.id,
           overall: overallCalc,
           pace: Math.min(100, overallCalc + Math.floor(Math.random() * 10 - 5)),
-          shooting: Math.min(100, overallCalc + Math.floor(Math.random() * 10 - 5)),
-          passing: Math.min(100, overallCalc + Math.floor(Math.random() * 10 - 5)),
+          finishing: Math.min(100, overallCalc + Math.floor(Math.random() * 10 - 5)),
+          shortPass: Math.min(100, overallCalc + Math.floor(Math.random() * 10 - 5)),
+          longPass: Math.min(100, overallCalc + Math.floor(Math.random() * 10 - 5)),
           dribbling: Math.min(100, overallCalc + Math.floor(Math.random() * 10 - 5)),
-          defending: Math.min(100, overallCalc + Math.floor(Math.random() * 10 - 5)),
-          physical: Math.min(100, overallCalc + Math.floor(Math.random() * 10 - 5)),
+          agility: Math.min(100, overallCalc + Math.floor(Math.random() * 10 - 5)),
+          mentality: Math.min(100, overallCalc + Math.floor(Math.random() * 10 - 5)),
+          heading: Math.min(100, overallCalc + Math.floor(Math.random() * 10 - 5)),
         }
       });
 

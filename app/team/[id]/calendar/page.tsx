@@ -55,8 +55,9 @@ export default async function CalendarPage({ params }: { params: Promise<{ id: s
       <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
         {matches.map(match => (
           <div key={match.id} className="glass-panel" style={{ padding: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', opacity: match.played ? 0.6 : 1 }}>
-            <div style={{ width: '80px', color: 'var(--color-text-muted)', fontWeight: 'bold' }}>
-              Rodada {match.round}
+            <div style={{ width: '120px', color: 'var(--color-text-muted)', fontWeight: 'bold' }}>
+              <div>Rodada {match.round}</div>
+              {match.date && <div style={{ fontSize: '0.8rem', fontWeight: 'normal' }}>{new Date(match.date).toLocaleDateString('pt-BR')}</div>}
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flex: 1, justifyContent: 'center' }}>
               <div style={{ width: '200px', textAlign: 'right', fontWeight: match.homeTeamId === teamId ? 'bold' : 'normal', color: match.homeTeamId === teamId ? '#fff' : 'var(--color-text-muted)' }}>

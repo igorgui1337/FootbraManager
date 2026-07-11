@@ -2,6 +2,7 @@ import prisma from '../../../lib/prisma';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ReactNode } from 'react';
+import AdvanceTimeButton from './AdvanceTimeButton';
 
 export default async function TeamLayout({ 
   children, 
@@ -17,9 +18,17 @@ export default async function TeamLayout({
     where: { id: teamId },
     include: {
       league: true,
-      manager: true
+      manager: true,
+      news: {
+        where: { isRead: false }
+      }
     }
   });
+
+  const save = await prisma.saveGame.findFirst({
+    where: { userTeamId: teamId }
+  });
+  const gameDate = save?.gameDate ? save.gameDate.toISOString() : "2026-07-01T00:00:00Z";
 
   if (!team) {
     return <div style={{ textAlign: 'center', marginTop: '100px' }}>Clube não encontrado.</div>;
@@ -49,6 +58,8 @@ export default async function TeamLayout({
           <p style={{ color: 'var(--color-text-muted)', fontSize: '0.9rem' }}>{team.league.name}</p>
         </div>
 
+        <AdvanceTimeButton teamId={teamId} gameDate={gameDate} />
+
         <nav style={{ marginTop: '2rem', display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <Link href={`/team/${team.id}`} style={{ textDecoration: 'none' }}>
             <button className="btn-primary" style={{ width: '100%', textAlign: 'left', background: 'var(--color-bg-card)', color: '#fff', boxShadow: 'none' }}>
@@ -77,7 +88,17 @@ export default async function TeamLayout({
           </Link>
           <Link href={`/team/${team.id}/market`} style={{ textDecoration: 'none' }}>
             <button className="btn-primary" style={{ width: '100%', textAlign: 'left', background: 'var(--color-bg-card)', color: '#fff', boxShadow: 'none' }}>
-              🛒 Mercado
+              🛒 Mercado da Bola
+            </button>
+          </Link>
+          <Link href={`/team/${team.id}/news`} style={{ textDecoration: 'none' }}>
+            <button className="btn-primary" style={{ width: '100%', textAlign: 'left', background: 'var(--color-bg-card)', color: '#fff', boxShadow: 'none', position: 'relative' }}>
+              📰 Notícias
+              {team.news.length > 0 && (
+                <span style={{ position: 'absolute', top: '50%', right: '16px', transform: 'translateY(-50%)', background: '#ef4444', color: '#fff', fontSize: '0.7rem', padding: '2px 6px', borderRadius: '10px', fontWeight: 'bold' }}>
+                  {team.news.length}
+                </span>
+              )}
             </button>
           </Link>
         </nav>

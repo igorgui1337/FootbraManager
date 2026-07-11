@@ -29,6 +29,9 @@ export async function createSaveAndCalendar(userTeamId: number) {
 
   // First half
   for (let round = 0; round < rounds; round++) {
+    const matchDate = new Date("2026-08-01T15:00:00Z");
+    matchDate.setDate(matchDate.getDate() + (round * 7)); // 1 semana por rodada
+
     for (let i = 0; i < teamIds.length / 2; i++) {
       const home = teamIds[i];
       const away = teamIds[teamIds.length - 1 - i];
@@ -38,6 +41,7 @@ export async function createSaveAndCalendar(userTeamId: number) {
           homeTeamId: home,
           awayTeamId: away,
           round: round + 1,
+          date: matchDate
         });
       }
     }
@@ -48,11 +52,15 @@ export async function createSaveAndCalendar(userTeamId: number) {
   // Second half (swap home/away)
   const firstHalfMatches = [...matchesToInsert];
   for (const match of firstHalfMatches) {
+    const secondHalfDate = new Date(match.date);
+    secondHalfDate.setDate(secondHalfDate.getDate() + (rounds * 7)); // Segundo turno começa após o primeiro
+
     matchesToInsert.push({
       saveGameId: save.id,
       homeTeamId: match.awayTeamId,
       awayTeamId: match.homeTeamId,
       round: match.round + rounds,
+      date: secondHalfDate
     });
   }
 

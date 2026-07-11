@@ -14,6 +14,10 @@ export default async function TeamFinancesPage({ params }: { params: Promise<{ i
     include: {
       contracts: {
         include: { player: true }
+      },
+      transactions: {
+        orderBy: { date: 'desc' },
+        take: 10
       }
     }
   });
@@ -108,6 +112,28 @@ export default async function TeamFinancesPage({ params }: { params: Promise<{ i
           </div>
         </div>
 
+      </div>
+
+      {/* Histórico de Transações */}
+      <div className="glass-panel" style={{ marginTop: '24px', padding: '24px' }}>
+        <h3 style={{ marginBottom: '16px', borderBottom: '1px solid var(--color-border)', paddingBottom: '8px' }}>Histórico de Transações (Últimas 10)</h3>
+        {team.transactions.length === 0 ? (
+          <p style={{ color: 'var(--color-text-muted)' }}>Nenhuma transação registrada.</p>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            {team.transactions.map((t) => (
+              <div key={t.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', background: 'rgba(0,0,0,0.2)', borderRadius: '8px' }}>
+                <div>
+                  <div style={{ fontWeight: 'bold' }}>{t.description}</div>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>{new Date(t.date).toLocaleDateString('pt-BR')}</div>
+                </div>
+                <div style={{ fontWeight: 'bold', color: t.type === 'INCOME' ? '#4ade80' : '#f87171' }}>
+                  {t.type === 'INCOME' ? '+' : '-'}{formatCurrency(t.amount)}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
     </main>
