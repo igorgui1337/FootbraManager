@@ -1,5 +1,7 @@
 import prisma from '../../../../lib/prisma';
 import Image from 'next/image';
+import ClubPanel from './ClubPanel';
+import { stadiumInfo, STADIUM_LEVELS, fanMoodLabel } from '../../../../lib/stadium';
 
 const formatCurrency = (value: number) => {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(value);
@@ -24,6 +26,12 @@ export default async function TeamFinancesPage({ params }: { params: Promise<{ i
 
   if (!team) return null;
 
+  // Estádio / torcida (dados do save)
+  const save = await prisma.saveGame.findFirst({ where: { userTeamId: teamId } });
+  const stadium = stadiumInfo(save?.stadiumLevel ?? 1);
+  const nextLevel = save && save.stadiumLevel < STADIUM_LEVELS.length ? STADIUM_LEVELS[save.stadiumLevel] : null;
+  const mood = fanMoodLabel(save?.fanMood ?? 70);
+
   // Cálculos financeiros
   const totalValue = team.contracts.reduce((acc, curr) => acc + (curr.value || 0), 0);
   const totalWage = team.contracts.reduce((acc, curr) => acc + (curr.wage || 0), 0);
@@ -41,6 +49,25 @@ export default async function TeamFinancesPage({ params }: { params: Promise<{ i
           Visão geral do orçamento, folha salarial e valor de mercado do elenco.
         </p>
       </header>
+
+      {/* Clube: estádio, ingresso e torcida */}
+      {save && (
+        <ClubPanel
+          teamId={teamId}
+          stadiumName={stadium.name}
+          stadiumLevel={save.stadiumLevel}
+          capacity={save.stadiumCapacity}
+          ticketPrice={Math.round(save.ticketPrice)}
+          upgradeCost={stadium.upgradeCost}
+          nextCapacity={nextLevel?.capacity ?? null}
+          budget={team.budget || 0}
+          fanMood={save.fanMood}
+          fanMoodText={mood.text}
+          fanMoodEmoji={mood.emoji}
+          fanMoodColor={mood.color}
+          season={save.season}
+        />
+      )}
 
       {/* Cards de Resumo */}
       <div className="finance-grid">

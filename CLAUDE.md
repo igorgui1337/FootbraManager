@@ -36,19 +36,30 @@ There is no test suite or configured lint script (ESLint is installed; run `npx 
 - The database is the single source of truth for game state (auto-save via Prisma writes on every action).
 
 ### Data model (`prisma/schema.prisma`)
-`League → Team → PlayerContract → Player → PlayerAttributes`. A `Team` has one optional `Manager` (the user's coach). A career is a `SaveGame` (has `userTeamId`, and a `gameDate` that the player advances). `Match` rows belong to a SaveGame and drive both the calendar and the standings table. `Transaction` (INCOME/EXPENSE) records finances; `News` is the inbox (types: INJURY, TRAINING, BOARD, DRAMA). Multiple concurrent SaveGames are supported. Note: `Team.id` and `Player.id` use API-Sports IDs (not autoincrement).
+`League → Team → PlayerContract → Player → PlayerAttributes`. A `Team` has one optional `Manager` (the user's coach). A career is a `SaveGame` (has `userTeamId`, and a `gameDate` that the player advances). `Match` rows belong to a SaveGame and drive both the calendar and the standings table. `Transaction` (INCOME/EXPENSE) records finances. Multiple concurrent SaveGames are supported. Note: `Team.id` and `Player.id` use API-Sports IDs (not autoincrement).
+
+Other models:
+- `PlayerAttributes` — the 8 technical attributes + `overall`, plus `morale` (0-100, neutral 70).
+- `TeamTactics` — the user team's persisted lineup: `formation` + `lineupJson` (`[{playerId, x, y}]`, positions in % of the tactical board). Read by both the tactics board and the live match.
+- `TransferOffer` — a transfer negotiation with a `status` state machine: `PENDING_CLUB → COUNTER_OFFER / CLUB_ACCEPTED / CLUB_REJECTED → PLAYER_REJECTED / COMPLETED / WITHDRAWN`.
+- `News` — the inbox. Types: INJURY, TRAINING, BOARD, DRAMA, TRANSFER, DECISION, EVOLUTION. Decision events set `requiresDecision` and carry `eventKey`, `optionsJson`, `decisionTaken`, `resolutionText`.
 
 ### Routing
 - Top-level flows: `app/page.tsx` (start), `new-game`, `load-game`, `create-manager`, `settings`.
-- The main game lives under `app/team/[id]/` with sub-routes: `tactics`, `calendar` (and `calendar/play/[matchId]`), `standings`, `market`, `finances`, `news`, `save`, `player/[playerId]`. `layout.tsx` renders the persistent sidebar.
+- The main game lives under `app/team/[id]/` with sub-routes: `tactics`, `calendar` (and `calendar/play/[matchId]`), `standings`, `market`, `finances`, `news`, `save`, `player/[playerId]`. `layout.tsx` renders the persistent sidebar. `market` drives the two-stage transfer flow; `tactics` is the drag-and-drop board (`TacticsBoard.tsx`). Shared components live in `app/components/` (`TacticsBoard`, `ContractNegotiation`, `Toast`).
 
 ### Server logic
 - **Server Actions** (`'use server'`) hold all mutations, colocated as `actions.ts` next to their route (e.g. `market/actions.ts` validates budget and executes a Prisma transaction on purchase). Client UI components (`*UI.tsx`, `TacticsBoard.tsx`) call these actions. After a mutation, call `revalidatePath` to refresh server components.
 - `lib/prisma.ts` — the shared PrismaClient singleton; **always import this**, don't instantiate `new PrismaClient()` in app code (the seed script is the exception).
-- `lib/matchEngine.ts` — pure `simulateMatch(homeOvr, awayOvr, ...)`; team strength is the average OVR of the starting XI plus RNG. Returns score + timed events (goals/cards) for the live ticker.
+- `lib/liveMatch/engine.ts` — the **live match engine**: pure TS, tick-per-minute sim (`createTeam` / `createMatchState` / `stepMinute`). Computes effective OVR via `dynamicOvr` + `moraleOvrModifier`, and models shouts (`applyShout`), substitutions, stamina, cards, and injuries. Reads the user's saved `TeamTactics` positions (wired in `calendar/play/[matchId]/page.tsx` → `LiveMatch.tsx`). `lib/liveMatch/talks.ts` — pre/half/full-time team talks that feed a post-match morale delta.
+- `lib/matchEngine.ts` — legacy quick-sim (`simulateMatch`, avg OVR + RNG). Largely unused; the live engine superseded it (only its types are still referenced).
+- `lib/playerDevelopment.ts` — `processPostMatch(teamId, result)`: applies post-match morale (starters swing more) and age/minutes-based attribute evolution/decline, writing `EVOLUTION` news. Called from `calendar/play/[matchId]/actions.ts` `finishMatch`.
+- `lib/morale.ts` — morale constants/helpers: `MORALE_NEUTRAL`, `clampMorale`, `moraleOvrModifier`, `moraleLabel`.
+- `lib/transferEngine.ts` — pure decision functions for the transfer flow: `getAskingPrice`, `decideClubResponse`, `getExpectedWage`, `decidePlayerContract`. `lib/transferResolver.ts` — `resolvePendingOffers` turns `PENDING_CLUB` offers into inbox news on time-advance.
+- `lib/decisionEvents.ts` — catalog of RPG decision events (`decisionEvents`, `pickRandomEvent`) with weighted risk/reward effects.
 - `lib/calendarGenerator.ts` — `createSaveAndCalendar(userTeamId)`; builds a round-robin (home/away) schedule (circle method) at career start, one round per week.
-- `lib/eventGenerator.ts` — `generateRandomNews(teamId, isDaily)`; random inbox events (injuries reduce a player's `overall`, etc.).
-- `app/team/[id]/timeActions.ts` — `advanceTime()`; steps `SaveGame.gameDate` day-by-day (max 7), stopping on a match day or a generated news event.
+- `lib/eventGenerator.ts` — `generateRandomNews(teamId, isDaily)`; random inbox events (injuries reduce a player's `overall`, etc.), may return a `DECISION`.
+- `app/team/[id]/timeActions.ts` — `advanceTime()`; steps `SaveGame.gameDate` day-by-day (max 7). **Blocks up front if a decision is pending.** Per day it resolves pending transfer offers and generates random news/decisions, stopping on a match day, a news event, or a decision. Also drifts squad morale back toward neutral.
 
 ### Tactics / OVR
-Players have 8 attributes (not just an overall). Effective OVR is computed **dynamically per position** — playing a player out of position applies a large penalty, which is what makes the drag-and-drop lineup meaningful. Preserve this when touching lineup or match-strength code.
+Players have 8 attributes (not just an overall). Effective OVR is computed **dynamically per position** — playing a player out of position applies a large penalty, which is what makes the drag-and-drop lineup meaningful. The penalty lives in `dynamicOvr` (`lib/liveMatch/engine.ts`), mirrored in `TacticsBoard.tsx` — keep the two in sync. In a match, **effective OVR = `dynamicOvr(position)` + `moraleOvrModifier(morale)`**. Preserve this when touching lineup or match-strength code.

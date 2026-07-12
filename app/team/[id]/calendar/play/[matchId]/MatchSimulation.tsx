@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
-import { MatchResult, MatchEvent } from '../../../../../../../lib/matchEngine';
+import { MatchResult, MatchEvent } from '../../../../../../lib/matchEngine';
 import { useRouter } from 'next/navigation';
 import { finishMatch } from './actions';
 

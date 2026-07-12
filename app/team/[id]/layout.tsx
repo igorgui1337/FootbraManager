@@ -3,6 +3,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ReactNode } from 'react';
 import AdvanceTimeButton from './AdvanceTimeButton';
+import ToastContainer from '../../components/Toast';
 
 export default async function TeamLayout({ 
   children, 
@@ -36,6 +37,7 @@ export default async function TeamLayout({
 
   return (
     <div className="app-layout animate-fade-in">
+      <ToastContainer />
       {/* Menu Lateral Fixo do Clube */}
       <aside className="sidebar glass-panel">
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>

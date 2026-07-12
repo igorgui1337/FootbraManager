@@ -1,0 +1,239 @@
+id_clube,nome_clube,id_liga,nome_liga
+9,AFC Bournemouth,28,Premier League
+1,Arsenal,28,Premier League
+2,Aston Villa,28,Premier League
+11,Brentford,28,Premier League
+12,Brighton & Hove Albion,28,Premier League
+21,Chelsea,28,Premier League
+25,Coventry City,28,Premier League
+27,Crystal Palace,28,Premier League
+31,Everton,28,Premier League
+32,Fulham,28,Premier League
+37,Hull City,28,Premier League
+38,Ipswich Town,28,Premier League
+40,Leeds United,28,Premier League
+44,Liverpool,28,Premier League
+47,Manchester City,28,Premier League
+49,Manchester United,28,Premier League
+52,Newcastle United,28,Premier League
+55,Nottingham Forest,28,Premier League
+76,Sunderland,28,Premier League
+80,Tottenham Hotspur,28,Premier League
+4,Birmingham City,29,Championship
+5,Blackburn Rovers,29,Championship
+7,Bolton Wanderers,29,Championship
+13,Bristol City,29,Championship
+15,Burnley,29,Championship
+18,Cardiff City,29,Championship
+20,Charlton Athletic,29,Championship
+29,Derby County,29,Championship
+43,Lincoln City,29,Championship
+50,Middlesbrough,29,Championship
+51,Millwall,29,Championship
+54,Norwich City,29,Championship
+62,Portsmouth,29,Championship
+61,Preston North End,29,Championship
+64,Queens Park Rangers,29,Championship
+70,Sheffield United,29,Championship
+72,Southampton,29,Championship
+75,Stoke City,29,Championship
+77,Swansea City,29,Championship
+83,Watford,29,Championship
+84,West Bromwich Albion,29,Championship
+85,West Ham United,29,Championship
+88,Wolverhampton Wanderers,29,Championship
+89,Wrexham,29,Championship
+385,1. FC Köln,39,Bundesliga
+792,1. FC Union Berlin,39,Bundesliga
+399,1. FSV Mainz 05,39,Bundesliga
+390,Bayer Leverkusen,39,Bundesliga
+391,Bayern München,39,Bundesliga
+392,Borussia Dortmund,39,Bundesliga
+393,Borussia Mönchengladbach,39,Bundesliga
+395,Eintracht Frankfurt,39,Bundesliga
+750,FC Augsburg,39,Bundesliga
+398,FC Schalke 04,39,Bundesliga
+401,Hamburger SV,39,Bundesliga
+1657,RB Leipzig,39,Bundesliga
+411,SC Freiburg,39,Bundesliga
+483,SC Paderborn 07,39,Bundesliga
+1753,SV Elversberg,39,Bundesliga
+793,TSG 1899 Hoffenheim,39,Bundesliga
+417,VfB Stuttgart,39,Bundesliga
+414,Werder Bremen,39,Bundesliga
+1513,1. FC Heidenheim 1846,40,2. Bundesliga
+405,1. FC Kaiserslautern,40,2. Bundesliga
+2968,1. FC Magdeburg,40,2. Bundesliga
+386,1. FC Nürnberg,40,2. Bundesliga
+389,Arminia Bielefeld,40,2. Bundesliga
+394,Dynamo Dresden,40,2. Bundesliga
+482,Eintracht Braunschweig,40,2. Bundesliga
+396,Energie Cottbus,40,2. Bundesliga
+1109,FC St. Pauli,40,2. Bundesliga
+402,Hannover 96,40,2. Bundesliga
+404,Hertha BSC,40,2. Bundesliga
+1512,Holstein Kiel,40,2. Bundesliga
+406,Karlsruher SC,40,2. Bundesliga
+400,SpVgg Greuther Fürth,40,2. Bundesliga
+1751,SV Darmstadt 98,40,2. Bundesliga
+418,VfL Bochum,40,2. Bundesliga
+1122,VfL Osnabrück,40,2. Bundesliga
+419,VfL Wolfsburg,40,2. Bundesliga
+138,Athletic Club,89,La Liga
+139,Atlético Madrid,89,La Liga
+140,Barcelona,89,La Liga
+157,CA Osasuna,89,La Liga
+141,Celta Vigo,89,La Liga
+135,Deportivo Alavés,89,La Liga
+147,Elche CF,89,La Liga
+149,Getafe CF,89,La Liga
+151,Levante UD,89,La Liga
+154,Málaga CF,89,La Liga
+1298,Rayo Vallecano,89,La Liga
+145,RC Deportivo,89,La Liga
+148,RCD Espanyol,89,La Liga
+162,Real Betis,89,La Liga
+163,Real Madrid,89,La Liga
+161,Real Racing Club,89,La Liga
+165,Real Sociedad,89,La Liga
+168,Sevilla FC,89,La Liga
+172,Valencia CF,89,La Liga
+174,Villarreal CF,89,La Liga
+1697,AD Ceuta FC,90,La Liga 2
+136,Albacete Balompié,90,La Liga 2
+1955,Burgos CF,90,La Liga 2
+143,Cádiz CF,90,La Liga 2
+747,CD Castellón,90,La Liga 2
+3339,CD Eldense,90,La Liga 2
+2085,CD Leganés,90,La Liga 2
+170,CD Tenerife,90,La Liga 2
+1745,CE Sabadell FC,90,La Liga 2
+2685,Celta Fortuna,90,La Liga 2
+144,Córdoba CF,90,La Liga 2
+4837,FC Andorra,90,La Liga 2
+1313,Girona FC,90,La Liga 2
+142,Granada CF,90,La Liga 2
+153,RCD Mallorca,90,La Liga 2
+1612,Real Oviedo,90,La Liga 2
+2092,Real Sociedad B,90,La Liga 2
+169,Real Sporting,90,La Liga 2
+173,Real Valladolid,90,La Liga 2
+146,SD Eibar,90,La Liga 2
+137,UD Almería,90,La Liga 2
+789,UD Las Palmas,90,La Liga 2
+115,AC Milan,51,Serie A
+867,AC Monza,51,Serie A
+107,ACF Fiorentina,51,Serie A
+123,AS Roma,51,Serie A
+96,Atalanta BC,51,Serie A
+98,Bologna FC,51,Serie A
+100,Cagliari,51,Serie A
+1671,Como 1907,51,Serie A
+858,Frosinone Calcio,51,Serie A
+108,Genoa CFC,51,Serie A
+109,Internazionale,51,Serie A
+110,Juventus,51,Serie A
+118,Parma Calcio 1913,51,Serie A
+111,SS Lazio,51,Serie A
+746,SSC Napoli,51,Serie A
+128,Torino,51,Serie A
+131,Udinese Calcio,51,Serie A
+112,US Lecce,51,Serie A
+862,US Sassuolo,51,Serie A
+132,Venezia FC,51,Serie A
+95,Ascoli Calcio,52,Serie B
+1465,Benevento Calcio,52,Serie B
+856,Calcio Padova,52,Serie B
+1773,Carrarese 1908,52,Serie B
+103,Cesena FC,52,Serie B
+106,Empoli,52,Serie B
+1670,FC Südtirol,52,Serie B
+133,Hellas Verona,52,Serie B
+134,LR Vicenza,52,Serie B
+475,Mantova 1911,52,Serie B
+116,Modena,52,Serie B
+117,Palermo FC,52,Serie B
+872,Pisa SC,52,Serie B
+125,Sampdoria,52,Serie B
+94,SS Arezzo,52,Serie B
+859,SS Juve Stabia,52,Serie B
+477,US Avellino,52,Serie B
+102,US Catanzaro,52,Serie B
+479,US Cremonese,52,Serie B
+2189,Virtus Entella,52,Serie B
+311,AJ Auxerre,36,Ligue 1
+310,Angers SCO,36,Ligue 1
+332,AS Monaco,36,Ligue 1
+346,ES Troyes AC,36,Ligue 1
+328,FC Lorient,36,Ligue 1
+325,Le Havre AC,36,Ligue 1
+326,Le Mans FC,36,Ligue 1
+432,Lille OSC,36,Ligue 1
+336,OGC Nice,36,Ligue 1
+329,Olympique Lyonnais,36,Ligue 1
+330,Olympique Marseille,36,Ligue 1
+1692,Paris FC,36,Ligue 1
+338,Paris Saint-Germain,36,Ligue 1
+327,RC Lens,36,Ligue 1
+344,RC Strasbourg Alsace,36,Ligue 1
+314,Stade Brestois 29,36,Ligue 1
+340,Stade Rennais,36,Ligue 1
+345,Toulouse FC,36,Ligue 1
+334,AS Nancy Lorraine,37,Ligue 2
+341,AS Saint-Etienne,37,Ligue 2
+317,Clermont Foot 63,37,Ligue 2
+319,Dijon FCO,37,Ligue 2
+322,EA Guingamp,37,Ligue 2
+4693,FC Annecy,37,Ligue 2
+331,FC Metz,37,Ligue 2
+335,FC Nantes,37,Ligue 2
+343,FC Sochaux-Montbéliard,37,Ligue 2
+320,Grenoble Foot 38,37,Ligue 2
+333,Montpellier HSC,37,Ligue 2
+2696,Pau FC,37,Ligue 2
+1883,Red Star,37,Ligue 2
+3905,Rodez AF,37,Ligue 2
+339,Stade de Reims,37,Ligue 2
+324,Stade Lavallois,37,Ligue 2
+1115,US Boulogne,37,Ligue 2
+2808,USL Dunkerque,37,Ligue 2
+287,Athletico Paranaense,14,Serie A Brasil
+286,Atlético Mineiro,14,Serie A Brasil
+288,Botafogo FR,14,Serie A Brasil
+2379,Chapecoense AF,14,Serie A Brasil
+2476,Clube do Remo,14,Serie A Brasil
+290,Corinthians,14,Serie A Brasil
+291,Coritiba,14,Serie A Brasil
+294,CR Flamengo,14,Serie A Brasil
+292,Cruzeiro EC,14,Serie A Brasil
+1473,EC Bahia,14,Serie A Brasil
+1237,EC Vitória,14,Serie A Brasil
+295,Fluminense,14,Serie A Brasil
+602,Grêmio,14,Serie A Brasil
+2813,Mirassol FC,14,Serie A Brasil
+300,Palmeiras,14,Serie A Brasil
+1447,RB Bragantino,14,Serie A Brasil
+304,Santos FC,14,Serie A Brasil
+306,São Paulo FC,14,Serie A Brasil
+298,SC Internacional,14,Serie A Brasil
+307,Vasco da Gama,14,Serie A Brasil
+1614,América Mineiro,15,Serie B Brasil
+6341,Athletic Club MG,15,Serie B Brasil
+1581,Atlético Goianiense,15,Serie B Brasil
+1414,Avaí FC,15,Serie B Brasil
+2802,Botafogo SP,15,Serie B Brasil
+1458,Ceará SC,15,Serie B Brasil
+2015,Clube de Regatas Brasil,15,Serie B Brasil
+1772,Criciúma EC,15,Serie B Brasil
+2416,Cuiabá EC,15,Serie B Brasil
+296,Fortaleza EC,15,Serie B Brasil
+297,Goiás,15,Serie B Brasil
+3481,Grêmio Novorizontino,15,Serie B Brasil
+299,Juventude,15,Serie B Brasil
+2881,Londrina EC,15,Serie B Brasil
+922,Náutico,15,Serie B Brasil
+2848,Operário Ferroviário EC,15,Serie B Brasil
+303,Ponte Preta,15,Serie B Brasil
+3122,São Bernardo FC,15,Serie B Brasil
+923,Sport Recife,15,Serie B Brasil
+1457,Vila Nova,15,Serie B Brasil

@@ -1,6 +1,9 @@
 import prisma from '../../../../../lib/prisma';
+import { moraleLabel } from '../../../../../lib/morale';
+import { getRenewalTerms } from '../../../../../lib/transferEngine';
 import Image from 'next/image';
 import Link from 'next/link';
+import PlayerActions from './PlayerActions';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,16 +25,28 @@ export default async function PlayerProfilePage({ params }: { params: Promise<{ 
   if (!player) return null;
 
   const attr = player.attributes;
+  const isMyPlayer = player.contract?.teamId === teamId;
+  const team = isMyPlayer ? await prisma.team.findUnique({ where: { id: teamId }, select: { budget: true } }) : null;
+  const renewal = isMyPlayer
+    ? getRenewalTerms(player.contract?.wage ?? 1000, attr?.morale ?? 70, player.age ?? null)
+    : null;
+  const endDateText = player.contract?.endDate
+    ? new Date(player.contract.endDate).toLocaleDateString('pt-BR')
+    : 'sem data definida';
 
   const formatCurrency = (val: number) => 
     new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(val);
 
   const getPositionText = (pos: string) => {
-    if (pos.includes('Attacker')) return 'Atacante (ATK)';
-    if (pos.includes('Midfielder')) return 'Meio-Campista (MID)';
-    if (pos.includes('Defender')) return 'Defensor (DEF)';
-    if (pos.includes('Goalkeeper')) return 'Goleiro (GK)';
-    return pos;
+    switch (pos) {
+      case 'Goalkeeper': return 'Goleiro (GOL)';
+      case 'Defender': return 'Zagueiro (ZAG)';
+      case 'Fullback': return 'Lateral (LAT)';
+      case 'Midfielder': return 'Meia (MEI)';
+      case 'Winger': return 'Ponta (PON)';
+      case 'Attacker': return 'Atacante (ATA)';
+      default: return pos;
+    }
   };
 
   const getAttrColor = (val: number) => {
@@ -70,14 +85,25 @@ export default async function PlayerProfilePage({ params }: { params: Promise<{ 
               <span style={{ fontSize: '1.2rem', padding: '4px 8px', background: 'var(--color-primary)', color: '#000', borderRadius: '4px', fontWeight: 'bold' }}>
                 OVR {attr?.overall}
               </span>
+              {attr && (() => {
+                const m = moraleLabel(attr.morale ?? 70);
+                return (
+                  <span
+                    title={`Moral: ${attr.morale ?? 70}/100 — influencia o OVR nas partidas`}
+                    style={{ fontSize: '1rem', padding: '4px 10px', background: 'rgba(255,255,255,0.06)', border: `1px solid ${m.color}66`, color: m.color, borderRadius: '4px', fontWeight: 'bold' }}
+                  >
+                    {m.emoji} {m.text} ({attr.morale ?? 70})
+                  </span>
+                );
+              })()}
             </h1>
             
             <div style={{ display: 'flex', gap: '40px', color: 'var(--color-text-muted)', fontSize: '1rem' }}>
               <div>
                 <div style={{ color: '#fff', fontWeight: 'bold', marginBottom: '4px' }}>Nacionalidade</div>
-                <div>Brasileiro</div>
+                <div>{player.nationality ?? '—'}</div>
                 <div style={{ marginTop: '8px', color: '#fff', fontWeight: 'bold', marginBottom: '4px' }}>Idade</div>
-                <div>24 anos (28/05/2000)</div>
+                <div>{player.age != null ? `${player.age} anos` : '—'}</div>
               </div>
               
               <div style={{ width: '1px', background: 'rgba(255,255,255,0.1)' }}></div>
@@ -87,7 +113,7 @@ export default async function PlayerProfilePage({ params }: { params: Promise<{ 
                   {player.contract?.team?.logo && <Image src={player.contract.team.logo} width={24} height={24} alt="team" />}
                   <span style={{ color: '#fff', fontWeight: 'bold' }}>{player.contract?.team?.name}</span>
                 </div>
-                <div>Contratado até 30/06/2028</div>
+                <div>Contratado até {endDateText}</div>
                 <div style={{ color: '#4ade80', fontWeight: 'bold', marginTop: '4px' }}>Valor: {formatCurrency(player.contract?.value || 0)}</div>
               </div>
             </div>
@@ -112,12 +138,15 @@ export default async function PlayerProfilePage({ params }: { params: Promise<{ 
                 <div style={{
                   position: 'absolute',
                   width: '16px', height: '16px', borderRadius: '50%', background: '#4ade80', boxShadow: '0 0 10px #4ade80',
-                  top: player.position.includes('Attacker') ? '20%' : player.position.includes('Midfielder') ? '50%' : player.position.includes('Defender') ? '80%' : '90%',
-                  left: '50%', transform: 'translate(-50%, -50%)'
+                  top: (player.position === 'Attacker' || player.position === 'Winger') ? '20%'
+                    : player.position === 'Midfielder' ? '50%'
+                    : (player.position === 'Defender' || player.position === 'Fullback') ? '80%' : '90%',
+                  left: (player.position === 'Fullback' || player.position === 'Winger') ? '22%' : '50%',
+                  transform: 'translate(-50%, -50%)'
                 }}></div>
               </div>
               <div style={{ textAlign: 'center', marginTop: '12px', fontWeight: 'bold' }}>
-                {getPositionText(player.position)}
+                {getPositionText(player.position ?? "")}
               </div>
             </div>
 
@@ -136,6 +165,20 @@ export default async function PlayerProfilePage({ params }: { params: Promise<{ 
                 <span style={{ color: 'var(--color-text-muted)' }}>Média OVR</span> <span>{attr?.overall}</span>
               </div>
             </div>
+
+            {/* Gestão do atleta: conversas + renovação (só p/ jogadores do seu elenco) */}
+            {isMyPlayer && renewal && (
+              <PlayerActions
+                teamId={teamId}
+                playerId={player.id}
+                playerFirstName={player.name.split(' ')[0]}
+                newWage={renewal.newWage}
+                signingBonus={renewal.signingBonus}
+                currentWage={player.contract?.wage ?? 0}
+                endDateText={endDateText}
+                canAffordRenewal={(team?.budget ?? 0) >= renewal.signingBonus}
+              />
+            )}
           </div>
 
           {/* LADO DIREITO: Atributos */}

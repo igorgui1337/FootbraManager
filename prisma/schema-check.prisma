@@ -1,0 +1,195 @@
+generator client {
+  provider      = "prisma-client-js"
+  output = "/tmp/check/node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model League {
+  id      Int      @id // ID da API
+  name    String
+  country String?
+  logo    String?
+  teams   Team[]
+}
+
+model Team {
+  id        Int      @id // ID da API
+  name      String
+  logo      String?
+  leagueId  Int
+  budget      Float    @default(50000000) // 50 milhões de Orçamento inicial
+  league      League   @relation(fields: [leagueId], references: [id])
+  contracts   PlayerContract[]
+  homeMatches Match[]    @relation("HomeTeam")
+  awayMatches Match[]    @relation("AwayTeam")
+  saves       SaveGame[] @relation("SaveTeam")
+  manager     Manager?   @relation("TeamManager")
+  transactions Transaction[]
+  news        News[]
+}
+
+model Manager {
+  id          String   @id @default(uuid())
+  firstName   String
+  lastName    String
+  nickname    String
+  gender      String
+  nationality String
+  birthDate   DateTime
+  avatarUrl   String?
+  teamId      Int      @unique
+  team        Team     @relation("TeamManager", fields: [teamId], references: [id])
+}
+
+model Player {
+  id          Int      @id // ID da API
+  name        String
+  fullName    String?
+  age         Int?
+  nationality String?
+  position    String?
+  photo       String?
+  
+  attributes  PlayerAttributes?
+  contract    PlayerContract?
+}
+
+model PlayerAttributes {
+  id        Int    @id @default(autoincrement())
+  playerId  Int    @unique
+  player    Player @relation(fields: [playerId], references: [id])
+  
+  overall   Int    @default(50)
+  morale    Int    @default(70) // 0-100: humor do jogador (afeta OVR em partidas)
+  finishing Int    @default(50)
+  shortPass Int    @default(50)
+  longPass  Int    @default(50)
+  dribbling Int    @default(50)
+  pace      Int    @default(50)
+  agility   Int    @default(50)
+  mentality Int    @default(50)
+  heading   Int    @default(50)
+}
+
+model PlayerContract {
+  id        Int    @id @default(autoincrement())
+  playerId  Int    @unique
+  player    Player @relation(fields: [playerId], references: [id])
+  
+  teamId    Int
+  team      Team   @relation(fields: [teamId], references: [id])
+  
+  wage      Float  @default(1000)
+  value     Float  @default(10000)
+  endDate   String? 
+}
+
+model SaveGame {
+  id          String   @id @default(uuid())
+  userTeamId  Int
+  team        Team     @relation("SaveTeam", fields: [userTeamId], references: [id])
+  currentDate DateTime @default(now())
+  gameDate    DateTime @default("2026-07-01T00:00:00Z")
+  matches     Match[]
+
+  // Clube / estrutura
+  season          Int    @default(1)     // temporada atual da carreira
+  stadiumLevel    Int    @default(1)     // nível do estádio (1-5)
+  stadiumCapacity Int    @default(18000) // capacidade atual
+  ticketPrice     Float  @default(20)    // preço do ingresso definido pelo Mister
+  fanMood         Int    @default(70)    // humor da torcida 0-100 (afeta público)
+  trainingFocus   String?                // foco de treino semanal (ataque/defesa/passe/fisico)
+}
+
+model Match {
+  id           Int      @id @default(autoincrement())
+  saveGameId   String
+  saveGame     SaveGame @relation(fields: [saveGameId], references: [id], onDelete: Cascade)
+  homeTeamId   Int
+  homeTeam     Team     @relation("HomeTeam", fields: [homeTeamId], references: [id])
+  awayTeamId   Int
+  awayTeam     Team     @relation("AwayTeam", fields: [awayTeamId], references: [id])
+  homeScore    Int?
+  awayScore    Int?
+  played       Boolean  @default(false)
+  round        Int
+  date         DateTime?
+}
+
+// Escalação/tática persistida do time do usuário.
+// lineupJson: [{ playerId, x, y }] — posições em % do campo da Prancheta Tática.
+model TeamTactics {
+  id         Int      @id @default(autoincrement())
+  teamId     Int      @unique
+  formation  String   @default("4-3-3")
+  lineupJson String   @default("[]")
+  updatedAt  DateTime @updatedAt
+}
+
+model Transaction {
+  id          Int      @id @default(autoincrement())
+  teamId      Int
+  team        Team     @relation(fields: [teamId], references: [id])
+  type        String   // "INCOME" ou "EXPENSE"
+  description String
+  amount      Float
+  date        DateTime @default(now())
+}
+
+// Negociação de transferência em duas etapas (estilo Football Manager):
+// 1) Proposta ao clube vendedor → resposta chega no avanço do tempo (aceita/recusa/contraproposta)
+// 2) Clube aceitou → negociação de contrato (salário + anos) com o jogador em janela separada
+// Se o jogador recusar o contrato, nova negociação só após 72h de tempo de jogo (lockUntil).
+model TransferOffer {
+  id           Int      @id @default(autoincrement())
+  buyerTeamId  Int      // time do usuário (comprador)
+  playerId     Int      // jogador alvo
+  sellerTeamId Int      // clube dono do jogador no momento da proposta
+
+  offerValue   Float    // valor oferecido ao clube
+  counterValue Float?   // valor pedido pelo clube na contraproposta
+
+  // PENDING_CLUB      -> aguardando resposta do clube (resolve no avanço do tempo)
+  // COUNTER_OFFER     -> clube pediu mais dinheiro (aceitar ou desistir)
+  // CLUB_ACCEPTED     -> clube aceitou; negociar contrato com o jogador
+  // CLUB_REJECTED     -> clube recusou (encerrada)
+  // PLAYER_REJECTED   -> jogador recusou o contrato (trava de 72h)
+  // COMPLETED         -> transferência concluída
+  // WITHDRAWN         -> usuário desistiu
+  status       String   @default("PENDING_CLUB")
+
+  agreedValue  Float?   // valor final acordado com o clube
+  wage         Float?   // salário proposto ao jogador
+  contractYears Int?    // duração proposta do contrato
+
+  createdAtGame DateTime // data do jogo em que a proposta foi feita
+  lockUntil     DateTime? // jogador recusou: bloqueado até esta data do jogo (72h)
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model News {
+  id          Int      @id @default(autoincrement())
+  teamId      Int
+  team        Team     @relation(fields: [teamId], references: [id])
+  title       String
+  content     String
+  type        String   // "INJURY", "TRAINING", "BOARD", "DRAMA", "DECISION", "EVOLUTION"
+  date        DateTime @default(now())
+  isRead      Boolean  @default(false)
+
+  // Sistema de decisões (RPG): quando requiresDecision = true, o jogador
+  // precisa escolher uma opção antes de poder avançar o tempo.
+  requiresDecision Boolean @default(false)
+  eventKey         String? // chave do evento no catálogo (lib/decisionEvents.ts)
+  playerId         Int?    // jogador envolvido no evento (se houver)
+  optionsJson      String? // JSON: [{ label, description }]
+  decisionTaken    Int?    // índice da opção escolhida (null = pendente)
+  resolutionText   String? // texto do desfecho após a escolha
+  payloadJson      String? // dados extras do evento (ex.: proposta recebida: comprador, valor)
+}

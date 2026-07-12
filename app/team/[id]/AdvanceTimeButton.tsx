@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { advanceTime } from './timeActions';
+import { showToast } from '../../components/Toast';
 
 export default function AdvanceTimeButton({ teamId, gameDate }: { teamId: number, gameDate: string }) {
   const [loading, setLoading] = useState(false);
@@ -13,15 +14,18 @@ export default function AdvanceTimeButton({ teamId, gameDate }: { teamId: number
     const res = await advanceTime(teamId);
     
     if (res.status === 'MATCH_DAY') {
-      alert(res.message);
+      showToast(res.message, 'warning');
       router.push(`/team/${teamId}/calendar`);
+    } else if (res.status === 'PENDING_DECISION') {
+      showToast(res.message, 'warning');
+      router.push(`/team/${teamId}/news`);
     } else if (res.status === 'NEWS') {
-      alert(res.message);
+      showToast(res.message, 'info');
       router.push(`/team/${teamId}/news`);
     } else if (res.status === 'ADVANCED') {
-      // Avançou 7 dias mas nada aconteceu
+      showToast(`Uma semana se passou sem grandes acontecimentos.`, 'info');
     } else {
-      alert(res.message || 'Erro ao avançar o tempo');
+      showToast(res.message || 'Erro ao avançar o tempo', 'error');
     }
     
     setLoading(false);

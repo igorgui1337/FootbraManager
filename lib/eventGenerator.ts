@@ -1,12 +1,17 @@
 import prisma from './prisma';
+import { pickRandomEvent } from './decisionEvents';
+import { clampMorale } from './morale';
 
-export async function generateRandomNews(teamId: number, isDaily: boolean = false): Promise<boolean> {
-  // Sorteia um número de 1 a 1000 se for diário (para diminuir a chance), ou 1 a 100 normal
+// Gera eventos aleatórios para o time do usuário.
+// Retorna 'NONE' (nada), 'NEWS' (notícia simples) ou 'DECISION' (evento RPG que exige escolha).
+export type GeneratedEvent = 'NONE' | 'NEWS' | 'DECISION';
+
+export async function generateRandomNews(teamId: number, isDaily: boolean = false): Promise<GeneratedEvent> {
+  // Diário: rola 1-1000 (eventos raros no dia a dia). Pós-jogo: 1-100.
   const maxChance = isDaily ? 1000 : 100;
   const chance = Math.floor(Math.random() * maxChance) + 1;
 
-  // Se for maior que 40, nada acontece
-  if (chance > 40) return false;
+  if (chance > 40) return 'NONE';
 
   const team = await prisma.team.findUnique({
     where: { id: teamId },
@@ -17,18 +22,18 @@ export async function generateRandomNews(teamId: number, isDaily: boolean = fals
     }
   });
 
-  if (!team || team.contracts.length === 0) return false;
+  if (!team || team.contracts.length === 0) return 'NONE';
 
-  // Seleciona um jogador aleatório do elenco
   const randomContractIndex = Math.floor(Math.random() * team.contracts.length);
   const randomPlayer = team.contracts[randomContractIndex].player;
 
-  if (chance <= 15) {
-    // 1 a 15: Lesão (-2 OVR)
+  if (chance <= 12) {
+    // Lesão (-2 OVR, moral cai)
     await prisma.news.create({
       data: {
         teamId,
         type: 'INJURY',
+        playerId: randomPlayer.id,
         title: `Preocupação: ${randomPlayer.name} lesionado!`,
         content: `Durante um treinamento tático, ${randomPlayer.name} sofreu uma torção e ficará fora de ritmo. O departamento médico relata que seu rendimento geral caiu.`
       }
@@ -37,15 +42,19 @@ export async function generateRandomNews(teamId: number, isDaily: boolean = fals
     if (randomPlayer.attributes) {
       await prisma.playerAttributes.update({
         where: { id: randomPlayer.attributes.id },
-        data: { overall: { decrement: 2 } }
+        data: {
+          overall: { decrement: 2 },
+          morale: clampMorale(randomPlayer.attributes.morale - 10)
+        }
       });
     }
-  } else if (chance > 15 && chance <= 30) {
-    // 16 a 30: Treino Excelente (+1 OVR)
+  } else if (chance <= 22) {
+    // Treino excelente (+1 OVR, moral sobe)
     await prisma.news.create({
       data: {
         teamId,
         type: 'TRAINING',
+        playerId: randomPlayer.id,
         title: `${randomPlayer.name} impressiona nos treinos`,
         content: `A comissão técnica está maravilhada com o empenho de ${randomPlayer.name} nesta semana. O jogador tem mostrado evolução técnica visível.`
       }
@@ -54,12 +63,15 @@ export async function generateRandomNews(teamId: number, isDaily: boolean = fals
     if (randomPlayer.attributes) {
       await prisma.playerAttributes.update({
         where: { id: randomPlayer.attributes.id },
-        data: { overall: { increment: 1 } }
+        data: {
+          overall: { increment: 1 },
+          morale: clampMorale(randomPlayer.attributes.morale + 8)
+        }
       });
     }
-  } else if (chance > 30 && chance <= 40) {
-    // 31 a 40: Ação da Diretoria (Patrocínio / Bônus)
-    const bonus = Math.floor(Math.random() * 5000000) + 1000000; // Entre 1 e 6 milhões
+  } else if (chance <= 28) {
+    // Ação da Diretoria (Patrocínio / Bônus)
+    const bonus = Math.floor(Math.random() * 5000000) + 1000000;
     const formattedBonus = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(bonus);
 
     await prisma.news.create({
@@ -84,7 +96,33 @@ export async function generateRandomNews(teamId: number, isDaily: boolean = fals
         description: 'Patrocínio Pontual Extra'
       }
     });
+  } else {
+    // 29 a 40: Evento RPG com tomada de decisão
+    // Não empilha decisões: se já existe uma pendente, não cria outra.
+    const pending = await prisma.news.findFirst({
+      where: { teamId, requiresDecision: true, decisionTaken: null }
+    });
+    if (pending) return 'NONE';
+
+    const event = pickRandomEvent();
+    const playerName = event.needsPlayer ? randomPlayer.name : '';
+    const fill = (text: string) => text.replace(/\{player\}/g, playerName);
+
+    await prisma.news.create({
+      data: {
+        teamId,
+        type: 'DECISION',
+        title: fill(event.title),
+        content: fill(event.content),
+        requiresDecision: true,
+        eventKey: event.key,
+        playerId: event.needsPlayer ? randomPlayer.id : null,
+        optionsJson: JSON.stringify(event.options.map(o => ({ label: o.label, description: o.description })))
+      }
+    });
+
+    return 'DECISION';
   }
 
-  return true;
+  return 'NEWS';
 }

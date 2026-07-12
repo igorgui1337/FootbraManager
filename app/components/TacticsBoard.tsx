@@ -4,6 +4,9 @@ import { useState, DragEvent, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { moraleLabel } from '../../lib/morale';
+import { dynamicOvr, positionZone, positionLabel } from '../../lib/liveMatch/engine';
+import { saveTactics } from '../team/[id]/tactics/actions';
 
 type Player = {
   id: number;
@@ -11,101 +14,102 @@ type Player = {
   position: string;
   baseOvr: number;
   currentOvr: number;
+  morale: number;
   photo: string | null;
   x?: number; // porcentagem no campo
   y?: number; // porcentagem no campo
   inPitch: boolean;
 };
 
-// Formações pré-definidas (valores em porcentagem X, Y)
-// A ordem importa para o auto-fill: GK, DEF, DEF, DEF, DEF, MID, MID, MID, ATK, ATK, ATK
+// Formações pré-definidas (valores em porcentagem X, Y). `role` guia o auto-fill.
+// Laterais (Fullback) nas pontas da defesa, zagueiros (Defender) no miolo;
+// pontas (Winger) abertos no ataque, centroavante (Attacker) no meio.
 const formations: Record<string, { x: number, y: number, role: string }[]> = {
   "4-4-2": [
     { x: 50, y: 90, role: 'Goalkeeper' },
-    { x: 20, y: 70, role: 'Defender' }, { x: 40, y: 75, role: 'Defender' }, { x: 60, y: 75, role: 'Defender' }, { x: 80, y: 70, role: 'Defender' },
-    { x: 20, y: 40, role: 'Midfielder' }, { x: 40, y: 45, role: 'Midfielder' }, { x: 60, y: 45, role: 'Midfielder' }, { x: 80, y: 40, role: 'Midfielder' },
-    { x: 35, y: 20, role: 'Attacker' }, { x: 65, y: 20, role: 'Attacker' }
+    { x: 18, y: 70, role: 'Fullback' }, { x: 40, y: 75, role: 'Defender' }, { x: 60, y: 75, role: 'Defender' }, { x: 82, y: 70, role: 'Fullback' },
+    { x: 18, y: 40, role: 'Winger' }, { x: 42, y: 45, role: 'Midfielder' }, { x: 58, y: 45, role: 'Midfielder' }, { x: 82, y: 40, role: 'Winger' },
+    { x: 38, y: 20, role: 'Attacker' }, { x: 62, y: 20, role: 'Attacker' }
   ],
   "4-3-3": [
     { x: 50, y: 90, role: 'Goalkeeper' },
-    { x: 20, y: 70, role: 'Defender' }, { x: 40, y: 75, role: 'Defender' }, { x: 60, y: 75, role: 'Defender' }, { x: 80, y: 70, role: 'Defender' },
-    { x: 30, y: 45, role: 'Midfielder' }, { x: 50, y: 45, role: 'Midfielder' }, { x: 70, y: 45, role: 'Midfielder' },
-    { x: 25, y: 20, role: 'Attacker' }, { x: 50, y: 15, role: 'Attacker' }, { x: 75, y: 20, role: 'Attacker' }
+    { x: 18, y: 70, role: 'Fullback' }, { x: 40, y: 75, role: 'Defender' }, { x: 60, y: 75, role: 'Defender' }, { x: 82, y: 70, role: 'Fullback' },
+    { x: 32, y: 45, role: 'Midfielder' }, { x: 50, y: 48, role: 'Midfielder' }, { x: 68, y: 45, role: 'Midfielder' },
+    { x: 18, y: 22, role: 'Winger' }, { x: 50, y: 15, role: 'Attacker' }, { x: 82, y: 22, role: 'Winger' }
   ],
   "3-5-2": [
     { x: 50, y: 90, role: 'Goalkeeper' },
-    { x: 30, y: 75, role: 'Defender' }, { x: 50, y: 75, role: 'Defender' }, { x: 70, y: 75, role: 'Defender' },
-    { x: 15, y: 50, role: 'Midfielder' }, { x: 35, y: 45, role: 'Midfielder' }, { x: 50, y: 55, role: 'Midfielder' }, { x: 65, y: 45, role: 'Midfielder' }, { x: 85, y: 50, role: 'Midfielder' },
-    { x: 35, y: 20, role: 'Attacker' }, { x: 65, y: 20, role: 'Attacker' }
+    { x: 32, y: 75, role: 'Defender' }, { x: 50, y: 75, role: 'Defender' }, { x: 68, y: 75, role: 'Defender' },
+    { x: 12, y: 48, role: 'Fullback' }, { x: 38, y: 45, role: 'Midfielder' }, { x: 50, y: 52, role: 'Midfielder' }, { x: 62, y: 45, role: 'Midfielder' }, { x: 88, y: 48, role: 'Fullback' },
+    { x: 38, y: 20, role: 'Attacker' }, { x: 62, y: 20, role: 'Attacker' }
   ]
 };
 
-// Cálculo de punição por sair da posição baseada no eixo Y
-const calculateDynamicOvr = (baseOvr: number, position: string, y?: number) => {
-  if (y === undefined) return baseOvr; // No banco, OVR normal
+// Punição por sair da posição: importada do engine (fonte única, mesma fórmula
+// usada na simulação da partida). 2D — considera zona (Y) e flanco (X).
+const calculateDynamicOvr = (baseOvr: number, position: string, x?: number, y?: number) =>
+  dynamicOvr(baseOvr, position, x, y);
 
-  let zone = '';
-  if (y >= 80) zone = 'Goalkeeper';
-  else if (y >= 60) zone = 'Defender';
-  else if (y >= 35) zone = 'Midfielder';
-  else zone = 'Attacker';
-
-  if (zone === position) return baseOvr; // Posição perfeita
-
-  if (position === 'Goalkeeper') return Math.max(1, baseOvr - 40); // Goleiro jogando na linha
-  if (zone === 'Goalkeeper') return Math.max(1, baseOvr - 40); // Jogador de linha no gol
-
-  const zoneIndex = { 'Defender': 1, 'Midfielder': 2, 'Attacker': 3 };
-  const diff = Math.abs((zoneIndex[zone as keyof typeof zoneIndex] || 0) - (zoneIndex[position as keyof typeof zoneIndex] || 0));
-  
-  if (diff === 1) return Math.max(1, baseOvr - 5);  // Uma zona de diferença
-  if (diff === 2) return Math.max(1, baseOvr - 15); // Duas zonas de diferença
-
-  return baseOvr;
-};
-
-export default function TacticsBoard({ squad, teamId }: { squad: any[], teamId: number }) {
+export default function TacticsBoard({ squad, teamId, savedLineup, savedFormation }: { squad: any[], teamId: number, savedLineup?: { playerId: number, x: number, y: number }[] | null, savedFormation?: string | null }) {
   const router = useRouter();
-  const [formation, setFormation] = useState<string>("4-3-3");
+  const [formation, setFormation] = useState<string>(savedFormation || "4-3-3");
   const [players, setPlayers] = useState<Player[]>([]);
   const [draggingPlayer, setDraggingPlayer] = useState<Player | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveMsg, setSaveMsg] = useState<string | null>(null);
 
-  // Inicializa o time auto-escalando os melhores para o 4-3-3
+  // Inicializa com a escalação salva (se válida) ou auto-escala os melhores no 4-3-3
   useEffect(() => {
-    const gks = squad.filter(p => p.position === 'Goalkeeper').sort((a,b) => (b.attributes?.overall||0) - (a.attributes?.overall||0));
-    const defs = squad.filter(p => p.position === 'Defender').sort((a,b) => (b.attributes?.overall||0) - (a.attributes?.overall||0));
-    const mids = squad.filter(p => p.position === 'Midfielder').sort((a,b) => (b.attributes?.overall||0) - (a.attributes?.overall||0));
-    const atks = squad.filter(p => p.position === 'Attacker').sort((a,b) => (b.attributes?.overall||0) - (a.attributes?.overall||0));
-
-    const startingGKs = gks.slice(0, 1);
-    const startingDEFs = defs.slice(0, 4);
-    const startingMIDs = mids.slice(0, 3);
-    const startingATKs = atks.slice(0, 3);
-
-    const starters = [...startingGKs, ...startingDEFs, ...startingMIDs, ...startingATKs];
+    if (savedLineup && savedLineup.length === 11) {
+      const byId = new Map(savedLineup.map(s => [s.playerId, s]));
+      const validIds = savedLineup.filter(s => squad.some(p => p.id === s.playerId));
+      if (validIds.length === 11) {
+        setPlayers(squad.map(p => {
+          const baseOvr = p.attributes?.overall || 50;
+          const slot = byId.get(p.id);
+          return {
+            id: p.id,
+            name: p.name,
+            position: p.position || 'N/A',
+            baseOvr,
+            currentOvr: calculateDynamicOvr(baseOvr, p.position || 'N/A', slot?.x, slot?.y),
+            morale: p.attributes?.morale ?? 70,
+            photo: p.photo,
+            x: slot?.x,
+            y: slot?.y,
+            inPitch: !!slot,
+          };
+        }));
+        return;
+      }
+    }
+    // Auto-fill guiado pelos slots do 4-3-3: para cada vaga, escolhe o melhor
+    // jogador livre com a posição exata do slot; senão da mesma zona; senão
+    // qualquer um. Assim laterais vão pras laterais, pontas pras pontas, etc.
+    const pool = [...squad].sort((a, b) => (b.attributes?.overall || 0) - (a.attributes?.overall || 0));
+    const used = new Set<number>();
+    const slotById = new Map<number, { x: number; y: number }>();
+    for (const spot of formations["4-3-3"]) {
+      let pick = pool.find(p => !used.has(p.id) && p.position === spot.role);
+      if (!pick) pick = pool.find(p => !used.has(p.id) && positionZone(p.position || 'Midfielder') === positionZone(spot.role));
+      if (!pick) pick = pool.find(p => !used.has(p.id));
+      if (pick) { used.add(pick.id); slotById.set(pick.id, { x: spot.x, y: spot.y }); }
+    }
 
     const initialPlayers: Player[] = squad.map(p => {
       const baseOvr = p.attributes?.overall || 50;
-      const starterIndex = starters.findIndex(s => s.id === p.id);
-      
-      let x = undefined;
-      let y = undefined;
-      
-      if (starterIndex !== -1 && formations["4-3-3"][starterIndex]) {
-        x = formations["4-3-3"][starterIndex].x;
-        y = formations["4-3-3"][starterIndex].y;
-      }
-
+      const slot = slotById.get(p.id);
       return {
         id: p.id,
         name: p.name,
         position: p.position || 'N/A',
         baseOvr,
-        currentOvr: calculateDynamicOvr(baseOvr, p.position || 'N/A', y),
+        currentOvr: calculateDynamicOvr(baseOvr, p.position || 'N/A', slot?.x, slot?.y),
+        morale: p.attributes?.morale ?? 70,
         photo: p.photo,
-        x,
-        y,
-        inPitch: starterIndex !== -1,
+        x: slot?.x,
+        y: slot?.y,
+        inPitch: !!slot,
       };
     });
 
@@ -145,7 +149,7 @@ export default function TacticsBoard({ squad, teamId }: { squad: any[], teamId: 
 
     setPlayers(prev => prev.map(p => {
       if (p.id === playerId) {
-        return { ...p, x, y, inPitch: true, currentOvr: calculateDynamicOvr(p.baseOvr, p.position, y) };
+        return { ...p, x, y, inPitch: true, currentOvr: calculateDynamicOvr(p.baseOvr, p.position, x, y) };
       }
       return p;
     }));
@@ -177,11 +181,11 @@ export default function TacticsBoard({ squad, teamId }: { squad: any[], teamId: 
 
       return prev.map(p => {
         if (p.id === draggedId) {
-          return { ...p, inPitch: true, x: target.x, y: target.y, currentOvr: calculateDynamicOvr(p.baseOvr, p.position, target.y) };
+          return { ...p, inPitch: true, x: target.x, y: target.y, currentOvr: calculateDynamicOvr(p.baseOvr, p.position, target.x, target.y) };
         }
         if (p.id === targetPlayerId) {
           if (dragged.inPitch) {
-            return { ...p, inPitch: true, x: dragged.x, y: dragged.y, currentOvr: calculateDynamicOvr(p.baseOvr, p.position, dragged.y) };
+            return { ...p, inPitch: true, x: dragged.x, y: dragged.y, currentOvr: calculateDynamicOvr(p.baseOvr, p.position, dragged.x, dragged.y) };
           } else {
             return { ...p, inPitch: false, x: undefined, y: undefined, currentOvr: p.baseOvr };
           }
@@ -202,12 +206,34 @@ export default function TacticsBoard({ squad, teamId }: { squad: any[], teamId: 
     const updated = players.map(p => {
       if (p.inPitch && spotIndex < spots.length) {
         const spot = spots[spotIndex++];
-        return { ...p, x: spot.x, y: spot.y, currentOvr: calculateDynamicOvr(p.baseOvr, p.position, spot.y) };
+        return { ...p, x: spot.x, y: spot.y, currentOvr: calculateDynamicOvr(p.baseOvr, p.position, spot.x, spot.y) };
       }
       return p;
     });
 
     setPlayers(updated);
+  };
+
+  // Limpa o campo: todos os jogadores voltam para a reserva
+  const clearFormation = () => {
+    setFormation('Livre');
+    setPlayers(prev => prev.map(p => ({ ...p, inPitch: false, x: undefined, y: undefined, currentOvr: p.baseOvr })));
+    setSaveMsg('🧹 Campo limpo! Monte a escalação do zero.');
+    setTimeout(() => setSaveMsg(null), 3000);
+  };
+
+  const handleSave = async () => {
+    const lineup = players.filter(p => p.inPitch).map(p => ({ playerId: p.id, x: p.x!, y: p.y! }));
+    if (lineup.length !== 11) {
+      setSaveMsg('⚠️ Escale exatamente 11 jogadores antes de salvar.');
+      return;
+    }
+    setSaving(true);
+    setSaveMsg(null);
+    const res = await saveTactics(teamId, formation, lineup);
+    setSaving(false);
+    setSaveMsg(res.ok ? '✅ Escalação salva! Será usada nas próximas partidas.' : `⚠️ ${res.error}`);
+    setTimeout(() => setSaveMsg(null), 4000);
   };
 
   const pitchPlayers = players.filter(p => p.inPitch);
@@ -240,7 +266,10 @@ export default function TacticsBoard({ squad, teamId }: { squad: any[], teamId: 
                     🔍
                   </span>
                 </div>
-                <div style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)' }}>{p.position.slice(0,3)} • <span style={{ color: '#4ade80' }}>{p.baseOvr}</span></div>
+                <div style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)' }}>
+                  {positionLabel(p.position).short} • <span style={{ color: '#4ade80' }}>{p.baseOvr}</span>
+                  {' '}<span title={`Moral: ${moraleLabel(p.morale).text} (${p.morale}/100)`}>{moraleLabel(p.morale).emoji}</span>
+                </div>
               </div>
             </div>
           ))}
@@ -274,13 +303,39 @@ export default function TacticsBoard({ squad, teamId }: { squad: any[], teamId: 
               <option value="4-4-2">4-4-2 Clássico</option>
               <option value="3-5-2">3-5-2</option>
             </select>
+
+            <button
+              className="btn-primary"
+              onClick={clearFormation}
+              title="Tira todos os jogadores do campo"
+              style={{ padding: '6px 12px', fontSize: '0.9rem', background: 'rgba(239, 68, 68, 0.15)', color: '#f87171', border: '1px solid rgba(239, 68, 68, 0.4)', boxShadow: 'none' }}
+            >
+              🧹 Limpar
+            </button>
+
+            <button
+              className="btn-primary"
+              onClick={handleSave}
+              disabled={saving}
+              style={{ padding: '6px 16px', fontSize: '0.9rem', opacity: saving ? 0.6 : 1 }}
+            >
+              {saving ? 'Salvando...' : '💾 Salvar Escalação'}
+            </button>
           </div>
         </div>
 
+        {saveMsg && (
+          <div style={{ marginBottom: '12px', padding: '8px 12px', borderRadius: '8px', background: 'rgba(0,0,0,0.3)', fontSize: '0.85rem' }}>
+            {saveMsg}
+          </div>
+        )}
+
         <div style={{ overflowY: 'auto', paddingRight: '8px' }}>
           {renderBenchGroup("Goleiros", "Goalkeeper")}
-          {renderBenchGroup("Defensores", "Defender")}
-          {renderBenchGroup("Meio-Campistas", "Midfielder")}
+          {renderBenchGroup("Zagueiros", "Defender")}
+          {renderBenchGroup("Laterais", "Fullback")}
+          {renderBenchGroup("Meias", "Midfielder")}
+          {renderBenchGroup("Pontas", "Winger")}
           {renderBenchGroup("Atacantes", "Attacker")}
           {players.filter(p => !p.inPitch).length === 0 && (
             <div style={{ color: 'var(--color-text-muted)', textAlign: 'center', marginTop: '40px' }}>
@@ -329,12 +384,13 @@ export default function TacticsBoard({ squad, teamId }: { squad: any[], teamId: 
                   border: badgeBorder,
                   boxShadow: badgeShadow
                 }}
-                title={`${p.name} - ${p.position} | OVR Original: ${p.baseOvr} | Atual: ${p.currentOvr}`}
+                title={`${p.name} - ${positionLabel(p.position).long} | OVR Original: ${p.baseOvr} | Atual: ${p.currentOvr} | Moral: ${moraleLabel(p.morale).text} (${p.morale}/100)`}
               >
                 <span style={{ color: ovrColor, textShadow: '0 2px 4px rgba(0,0,0,0.8)' }}>
                   {p.currentOvr}
                 </span>
                 <div className="player-name-label" style={{ color: isOvrReduced ? '#fca5a5' : '#fff', display: 'flex', alignItems: 'center', gap: '4px', justifyContent: 'center' }}>
+                  <span>{moraleLabel(p.morale).emoji}</span>
                   <span>{p.name.split(' ')[0]}</span>
                   <span 
                     onPointerDown={(e) => { e.stopPropagation(); router.push(`/team/${teamId}/player/${p.id}`); }}

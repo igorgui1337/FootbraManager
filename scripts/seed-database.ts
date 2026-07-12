@@ -160,7 +160,7 @@ async function seedPlayersForTeam(teamId: number, page: number = 1) {
           teamId: teamId,
           wage: overallCalc * 100,
           value: overallCalc * 10000,
-          endDate: "2026-12-31"
+          endDate: "2027-06-30"
         }
       });
     }

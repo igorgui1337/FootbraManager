@@ -25,6 +25,11 @@ export default async function TeamTacticsPage({ params }: { params: Promise<{ id
   // Extrair os dados simples para enviar ao Client Component
   const squad = team.contracts.map(c => c.player);
 
+  // Escalação salva (se existir)
+  const savedTactics = await prisma.teamTactics.findUnique({ where: { teamId } });
+  const savedLineup = savedTactics ? JSON.parse(savedTactics.lineupJson) : null;
+  const savedFormation = savedTactics?.formation ?? null;
+
   return (
     <main className="main-content" style={{ animation: 'fadeIn 0.4s ease-out', display: 'flex', flexDirection: 'column' }}>
       <header style={{ marginBottom: '32px' }}>
@@ -35,7 +40,7 @@ export default async function TeamTacticsPage({ params }: { params: Promise<{ id
       </header>
 
       <div style={{ flex: 1 }}>
-        <TacticsBoard squad={squad} teamId={teamId} />
+        <TacticsBoard squad={squad} teamId={teamId} savedLineup={savedLineup} savedFormation={savedFormation} />
       </div>
     </main>
   );

@@ -7,16 +7,15 @@ export default async function StandingsPage({ params }: { params: Promise<{ id: 
   const resolvedParams = await params;
   const teamId = parseInt(resolvedParams.id, 10);
 
+  // Todos os jogos do save (jogados e futuros) definem QUEM disputa o campeonato
   const save = await prisma.saveGame.findFirst({
     where: { userTeamId: teamId },
     include: {
-      matches: {
-        where: { played: true }
-      }
+      matches: true
     }
   });
 
-  if (!save) {
+  if (!save || save.matches.length === 0) {
     return (
       <main className="main-content" style={{ padding: '40px', textAlign: 'center' }}>
         <h2 style={{ marginBottom: '16px' }}>Temporada não iniciada</h2>
@@ -25,12 +24,26 @@ export default async function StandingsPage({ params }: { params: Promise<{ id: 
     );
   }
 
-  const allTeams = await prisma.team.findMany();
+  // Apenas os clubes que participam do campeonato deste save
+  const participantIds = new Set<number>();
+  for (const m of save.matches) {
+    participantIds.add(m.homeTeamId);
+    participantIds.add(m.awayTeamId);
+  }
+
+  const allTeams = await prisma.team.findMany({
+    where: { id: { in: [...participantIds] } },
+    include: { league: { select: { name: true } } },
+  });
+
+  const playedMatches = save.matches.filter(m => m.played);
+  const userTeam = allTeams.find(t => t.id === teamId);
+  const seasonYear = new Date(save.gameDate).getFullYear();
 
   const standings = allTeams.map(team => {
     let p = 0, j = 0, v = 0, e = 0, d = 0, gp = 0, gc = 0;
 
-    save.matches.forEach(match => {
+    playedMatches.forEach(match => {
       if (match.homeTeamId === team.id) {
         j++;
         gp += match.homeScore!;
@@ -67,7 +80,7 @@ export default async function StandingsPage({ params }: { params: Promise<{ id: 
       <header style={{ marginBottom: '32px' }}>
         <h2 style={{ fontSize: '2rem', marginBottom: '8px' }}>Tabela de Classificação</h2>
         <p style={{ color: 'var(--color-text-muted)' }}>
-          Premier League 26/27 - Posições definidas por Pontos, Saldo de Gols e Gols Pró.
+          {userTeam?.league?.name ?? 'Campeonato'} · Temporada {save.season} ({seasonYear}) — {standings.length} clubes. Posições definidas por Pontos, Saldo de Gols e Gols Pró.
         </p>
       </header>
 
@@ -92,7 +105,7 @@ export default async function StandingsPage({ params }: { params: Promise<{ id: 
               const pos = index + 1;
               let zoneClass = '';
               if (pos <= 4) zoneClass = 'zone-champions';
-              else if (pos >= 18) zoneClass = 'zone-relegation';
+              else if (pos > standings.length - 3) zoneClass = 'zone-relegation';
 
               const isUserTeam = team.id === teamId;
 

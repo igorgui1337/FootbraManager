@@ -2,26 +2,17 @@
 
 import prisma from '../../../../lib/prisma';
 import { revalidatePath } from 'next/cache';
+import { createSaveAndCalendar } from '../../../../lib/calendarGenerator';
 
 export async function manualSaveGame(teamId: number) {
   try {
-    const save = await prisma.saveGame.findUnique({
-      where: { teamId }
-    });
+    // Garante que o save exista COM calendário (nunca cria save vazio)
+    const save = await createSaveAndCalendar(teamId);
 
-    if (save) {
-      await prisma.saveGame.update({
-        where: { teamId },
-        data: { currentDate: new Date() }
-      });
-    } else {
-      await prisma.saveGame.create({
-        data: {
-          teamId,
-          userTeamId: teamId
-        }
-      });
-    }
+    await prisma.saveGame.update({
+      where: { id: save.id },
+      data: { currentDate: new Date() }
+    });
 
     revalidatePath('/load-game');
     return { success: true };

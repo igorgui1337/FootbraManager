@@ -15,7 +15,7 @@ async function main() {
     let finishing, shortPass, longPass, dribbling, pace, agility, mentality, heading;
 
     // Helper para randomizar ao redor do OVR
-    const r = (base, minModifier = -10, maxModifier = 10) => {
+    const r = (base: number, minModifier = -10, maxModifier = 10) => {
       const val = base + Math.floor(Math.random() * (maxModifier - minModifier + 1)) + minModifier;
       return Math.min(99, Math.max(1, val));
     };
@@ -78,3 +78,4 @@ main()
   .finally(async () => {
     await prisma.$disconnect();
   });
+
