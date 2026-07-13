@@ -11,7 +11,7 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import {
   createTeam, createMatchState, stepMinute, substitute, applyShout, runAiForSide,
-  possessionPct, anchorFor, zoneFromTacY, dynamicOvr, positionLabel,
+  possessionPct, anchorFor, zoneFromTacY, dynamicOvr, positionLabel, collectPlayerStatLines,
   SHOUTS, type ShoutId, type MatchState, type MatchEvent, type SimPlayerInput,
   type SimPlayer, type Side, type BallSegment,
 } from '../../../../../../lib/liveMatch/engine';
@@ -355,6 +355,7 @@ export default function LiveMatch({ match, homePlayers, awayPlayers, userSide, t
     const st = stateRef.current!;
     await finishMatch(match.id, st.home.stats.goals, st.away.stats.goals, teamId, {
       moraleDelta: userTeam().moraleDelta,
+      playerStats: collectPlayerStatLines(st.home, st.away),
     });
     router.push(`/team/${teamId}/calendar`);
   };

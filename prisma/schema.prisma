@@ -118,6 +118,26 @@ model Match {
   played       Boolean  @default(false)
   round        Int
   date         DateTime?
+  playerStats  MatchPlayerStat[]
+}
+
+// Estatísticas por jogador em uma partida (gols/assistências), gravadas tanto
+// no jogo do usuário quanto nas partidas de IA (motor headless em lib/leagueSim.ts).
+// Uma linha por jogador que entrou em campo -> a contagem de linhas = jogos (apps).
+// Filha de Match com onDelete: Cascade => zera sozinha na virada de temporada,
+// quando seasonEnd.ts apaga os Match do save. Artilharia/assistências do campeonato
+// são agregadas na leitura (lib/matchStats.ts / página de Classificação).
+model MatchPlayerStat {
+  id        Int   @id @default(autoincrement())
+  matchId   Int
+  match     Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  playerId  Int
+  teamId    Int   // clube do jogador na partida
+  goals     Int   @default(0)
+  assists   Int   @default(0)
+
+  @@unique([matchId, playerId])
+  @@index([playerId])
 }
 
 // Escalação/tática persistida do time do usuário.

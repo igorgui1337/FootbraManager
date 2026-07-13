@@ -909,6 +909,23 @@ export function runAiForSide(state: MatchState, side: Side) {
 }
 
 
+// Linha de estatística por jogador para persistência (artilharia/assistências).
+// Puro (sem dependências de servidor) para poder rodar no cliente e no headless.
+export type PlayerStatLine = { playerId: number; teamId: number; goals: number; assists: number };
+
+// Coleta gols/assistências de quem entrou em campo (titular ou que estava em campo
+// ao fim). Reservas que nunca jogaram são ignorados => não contam como "jogo".
+export function collectPlayerStatLines(home: SimTeam, away: SimTeam): PlayerStatLine[] {
+  const rows: PlayerStatLine[] = [];
+  for (const team of [home, away]) {
+    for (const p of team.players) {
+      if (!p.starter && !p.onField) continue;
+      rows.push({ playerId: p.id, teamId: team.id, goals: p.stats.goals, assists: p.stats.assists });
+    }
+  }
+  return rows;
+}
+
 // Posse (%) para exibição
 export function possessionPct(state: MatchState): { home: number; away: number } {
   const h = state.home.stats.possessionMin;

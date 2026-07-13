@@ -8,10 +8,14 @@ import { clampMorale } from '../../../../../../lib/morale';
 import { computeAttendance, fanMoodDelta, clampFanMood } from '../../../../../../lib/stadium';
 import { processSeasonEndIfOver } from '../../../../../../lib/seasonEnd';
 import { simulateLeagueMatches } from '../../../../../../lib/leagueSim';
+import { persistMatchPlayerStats } from '../../../../../../lib/matchStats';
+import type { PlayerStatLine } from '../../../../../../lib/liveMatch/engine';
 
 export type MatchExtras = {
   // Efeito acumulado das palestras (pré, intervalo e final) na moral do elenco
   moraleDelta?: number;
+  // Gols/assistências por jogador da partida (para artilharia/assistências)
+  playerStats?: PlayerStatLine[];
 };
 
 export async function finishMatch(matchId: number, homeScore: number, awayScore: number, teamId: number, extras?: MatchExtras) {
@@ -23,6 +27,11 @@ export async function finishMatch(matchId: number, homeScore: number, awayScore:
       played: true
     }
   });
+
+  // Gols/assistências dos jogadores do jogo do usuário (mesma base da artilharia)
+  if (extras?.playerStats?.length) {
+    await persistMatchPlayerStats(matchId, extras.playerStats);
+  }
 
   // Simula as OUTRAS partidas da rodada (motor headless) para a tabela e o
   // fim de temporada baterem. Faz catch-up de rodadas anteriores pendentes.

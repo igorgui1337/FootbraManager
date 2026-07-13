@@ -4,8 +4,9 @@
 // grava o placar. Sem isso, só o jogo do usuário conta e a tabela fica furada.
 
 import prisma from './prisma';
-import { createTeam, createMatchState, stepMinute } from './liveMatch/engine';
+import { createTeam, createMatchState, stepMinute, collectPlayerStatLines, type SimTeam } from './liveMatch/engine';
 import { autoLineup, type RawPlayer } from './lineup';
+import { persistMatchPlayerStats } from './matchStats';
 
 export type SimulatedResult = {
   matchId: number; round: number;
@@ -14,11 +15,12 @@ export type SimulatedResult = {
   homeScore: number; awayScore: number;
 };
 
-// Joga uma partida headless e devolve o placar final.
+// Joga uma partida headless e devolve o placar final + os times simulados
+// (para extrair gols/assistências por jogador).
 function playHeadless(
   home: { id: number; name: string; logo: string | null; players: RawPlayer[] },
   away: { id: number; name: string; logo: string | null; players: RawPlayer[] },
-): { homeScore: number; awayScore: number } {
+): { homeScore: number; awayScore: number; home: SimTeam; away: SimTeam } {
   const homeTeam = createTeam(home.id, home.name, home.logo, 'home', '#3b82f6', autoLineup(home.players));
   const awayTeam = createTeam(away.id, away.name, away.logo, 'away', '#ef4444', autoLineup(away.players));
   const state = createMatchState(homeTeam, awayTeam);
@@ -28,7 +30,7 @@ function playHeadless(
     stepMinute(state);
     guard++;
   }
-  return { homeScore: state.home.stats.goals, awayScore: state.away.stats.goals };
+  return { homeScore: state.home.stats.goals, awayScore: state.away.stats.goals, home: state.home, away: state.away };
 }
 
 // Simula todas as partidas pendentes até a rodada `uptoRound`, exceto as do
@@ -76,17 +78,24 @@ export async function simulateLeagueMatches(
     const awaySquad = squadByTeam.get(m.awayTeamId) ?? [];
 
     // Time sem elenco (dado incompleto): placar neutro 0-0, mas marca como jogado.
-    const { homeScore, awayScore } = (homeSquad.length && awaySquad.length)
+    const sim = (homeSquad.length && awaySquad.length)
       ? playHeadless(
           { id: m.homeTeamId, name: m.homeTeam.name, logo: m.homeTeam.logo, players: homeSquad },
           { id: m.awayTeamId, name: m.awayTeam.name, logo: m.awayTeam.logo, players: awaySquad },
         )
-      : { homeScore: 0, awayScore: 0 };
+      : null;
+    const homeScore = sim?.homeScore ?? 0;
+    const awayScore = sim?.awayScore ?? 0;
 
     updates.push(prisma.match.update({
       where: { id: m.id },
       data: { homeScore, awayScore, played: true },
     }));
+
+    // Gols/assistências dos jogadores desta partida (só quando de fato jogou).
+    if (sim) {
+      updates.push(persistMatchPlayerStats(m.id, collectPlayerStatLines(sim.home, sim.away)));
+    }
 
     results.push({
       matchId: m.id, round: m.round,
