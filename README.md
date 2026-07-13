@@ -26,8 +26,8 @@ Crie um arquivo **`.env`** na raiz do projeto:
 # Banco SQLite local (o arquivo já vem versionado em prisma/dev.db, com dados)
 DATABASE_URL="file:./dev.db"
 
-# Chave da API-Sports — necessária APENAS para atualizar os dados (script de seed).
-# O jogo rodando NÃO usa a API. Deixe assim se não for reimportar dados.
+# Chave da API-Sports — necessária APENAS para a Opção B de importação (npm run seed).
+# O jogo rodando NÃO usa a API, e a Opção A (SoccerWiki) não precisa de chave.
 API_SPORTS_KEY="COLOQUE_SUA_CHAVE_AQUI"
 ```
 
@@ -55,32 +55,59 @@ npm run start   # serve o build de produção
 
 ## 🗂️ Como atualizar as informações (ligas, times e jogadores)
 
-Os dados reais (clubes, elencos, escudos, fotos) são importados da
-[**API-Sports (Football)**](https://www.api-sports.io/) pelo script de seed.
-**Só o seed usa a internet** — o jogo em si funciona 100% offline sobre o SQLite.
+**Só a importação de dados usa a internet** — o jogo em si funciona 100% offline sobre o
+SQLite. Há **dois caminhos** para popular/atualizar o banco:
 
-### 1. Obter uma chave da API
-Crie uma conta em [dashboard.api-football.com](https://dashboard.api-football.com/) e copie
-sua chave. Coloque-a no `.env` em `API_SPORTS_KEY`.
+### Opção A — SoccerWiki (scraping, sem chave de API) — método atual
 
-### 2. Escolher quais ligas importar
-Edite o array `TOP_LEAGUES_IDS` em [`scripts/seed-database.ts`](scripts/seed-database.ts):
-```ts
-const TOP_LEAGUES_IDS = [
-  140,  // La Liga (Espanha)
-  // 39,  // Premier League (Inglaterra)
-  // 71,  // Brasileirão Série A
-];
-const SEASON = 2023; // temporada base da extração
-```
-Os IDs de liga e a temporada disponível dependem do seu plano na API-Sports.
+É como o `prisma/dev.db` que acompanha o repositório foi montado. Um scraper em Python
+([`scrapling`](https://pypi.org/project/scrapling/)) raspa o
+[SoccerWiki (pt-br)](https://pt-br.soccerwiki.org) e grava CSVs, que depois são
+importados para o banco.
 
-### 3. Rodar o seed
+**1. Instalar o Python e o scrapling** (recomendado usar um `.venv`):
 ```bash
-npm run seed
+pip install scrapling
 ```
-Isso popula/atualiza o `prisma/dev.db` com as ligas, times, jogadores e atributos.
-Use com parcimônia: cada liga consome várias requisições da sua cota da API.
+
+**2. Raspar os dados** → gera `sheets/ligas.csv`, `sheets/clubes.csv`, `sheets/jogadores.csv`:
+```bash
+python scripts/scrape_soccerwiki.py --debug   # testa só a 1ª liga, com logs
+python scripts/scrape_soccerwiki.py           # raspa todas as ligas-alvo
+```
+As ligas raspadas ficam no dicionário `LIGAS_ALVO` em
+[`scripts/scrape_soccerwiki.py`](scripts/scrape_soccerwiki.py) (Premier League,
+Championship, Bundesliga, La Liga, Serie A, Ligue 1, Brasileirão A/B, etc.). Rode
+primeiro com `--debug` e confira o CSV antes de escalar — os seletores CSS do site podem
+mudar. Há uma pausa entre requisições (`PAUSA`) para não sobrecarregar o servidor;
+respeite o `robots.txt` e os termos de uso do SoccerWiki.
+
+**3. Importar os CSVs para o banco:**
+```bash
+npm run import:soccerwiki
+```
+> ⚠️ **Modo SUBSTITUIR TUDO:** apaga `League`/`Team`/`Player` **e todo o estado de jogo**
+> (saves, partidas, notícias) antes de importar. Faça backup do `dev.db` se quiser
+> preservar carreiras em andamento.
+
+Como o SoccerWiki público não expõe os 8 atributos técnicos, eles são **derivados** do
+overall (Class) + posição na importação (variação determinística por jogador).
+[`scripts/generateAttributes.ts`](scripts/generateAttributes.ts) faz o mesmo como
+backfill em jogadores já existentes.
+
+### Opção B — API-Sports (com chave de API)
+
+Alternativa oficial via [**API-Sports (Football)**](https://www.api-sports.io/):
+
+1. Crie uma conta em [dashboard.api-football.com](https://dashboard.api-football.com/) e
+   ponha a chave no `.env` (`API_SPORTS_KEY`).
+2. Escolha as ligas no array `TOP_LEAGUES_IDS` em
+   [`scripts/seed-database.ts`](scripts/seed-database.ts) (`SEASON` define a temporada base).
+3. Rode o seed:
+   ```bash
+   npm run seed
+   ```
+Cada liga consome várias requisições da sua cota — use com parcimônia.
 
 ### Alterar a estrutura do banco (schema)
 Ao mexer em [`prisma/schema.prisma`](prisma/schema.prisma):
