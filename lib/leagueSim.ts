@@ -7,6 +7,7 @@ import prisma from './prisma';
 import { createTeam, createMatchState, stepMinute, collectPlayerStatLines, type SimTeam } from './liveMatch/engine';
 import { autoLineup, type RawPlayer } from './lineup';
 import { persistMatchPlayerStats } from './matchStats';
+import { type Rng, DEFAULT_RNG } from './rng';
 
 export type SimulatedResult = {
   matchId: number; round: number;
@@ -20,10 +21,11 @@ export type SimulatedResult = {
 function playHeadless(
   home: { id: number; name: string; logo: string | null; players: RawPlayer[] },
   away: { id: number; name: string; logo: string | null; players: RawPlayer[] },
+  rng: Rng,
 ): { homeScore: number; awayScore: number; home: SimTeam; away: SimTeam } {
   const homeTeam = createTeam(home.id, home.name, home.logo, 'home', '#3b82f6', autoLineup(home.players));
   const awayTeam = createTeam(away.id, away.name, away.logo, 'away', '#ef4444', autoLineup(away.players));
-  const state = createMatchState(homeTeam, awayTeam);
+  const state = createMatchState(homeTeam, awayTeam, rng);
 
   let guard = 0;
   while (state.phase !== 'FULLTIME' && guard < 200) {
@@ -40,6 +42,7 @@ export async function simulateLeagueMatches(
   saveGameId: string,
   uptoRound: number,
   userTeamId: number,
+  rng: Rng = DEFAULT_RNG,
 ): Promise<SimulatedResult[]> {
   const pending = await prisma.match.findMany({
     where: {
@@ -82,6 +85,7 @@ export async function simulateLeagueMatches(
       ? playHeadless(
           { id: m.homeTeamId, name: m.homeTeam.name, logo: m.homeTeam.logo, players: homeSquad },
           { id: m.awayTeamId, name: m.awayTeam.name, logo: m.awayTeam.logo, players: awaySquad },
+          rng,
         )
       : null;
     const homeScore = sim?.homeScore ?? 0;

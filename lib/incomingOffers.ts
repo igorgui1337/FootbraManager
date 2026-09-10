@@ -6,6 +6,7 @@
 
 import prisma from './prisma';
 import { getAskingPrice } from './transferEngine';
+import { type Rng, DEFAULT_RNG } from './rng';
 
 export type IncomingOfferPayload = {
   buyerTeamId: number;
@@ -24,8 +25,8 @@ function offerChance(gameDate: Date): number {
 }
 
 // Retorna true se criou uma proposta (que exige decisão do usuário).
-export async function maybeGenerateIncomingOffer(teamId: number, gameDate: Date): Promise<boolean> {
-  if (Math.random() > offerChance(gameDate)) return false;
+export async function maybeGenerateIncomingOffer(teamId: number, gameDate: Date, rng: Rng = DEFAULT_RNG): Promise<boolean> {
+  if (rng.next() > offerChance(gameDate)) return false;
 
   // Não empilha decisões
   const pending = await prisma.news.findFirst({
@@ -42,7 +43,7 @@ export async function maybeGenerateIncomingOffer(teamId: number, gameDate: Date)
   // Jogadores melhores atraem mais interesse (peso = overall²)
   const weights = contracts.map(c => Math.pow(c.player.attributes?.overall ?? 50, 2));
   const total = weights.reduce((a, b) => a + b, 0);
-  let r = Math.random() * total;
+  let r = rng.next() * total;
   let chosen = contracts[0];
   for (let i = 0; i < contracts.length; i++) {
     r -= weights[i];
@@ -60,10 +61,10 @@ export async function maybeGenerateIncomingOffer(teamId: number, gameDate: Date)
     take: 200,
   });
   if (!buyers.length) return false;
-  const buyer = buyers[Math.floor(Math.random() * buyers.length)];
+  const buyer = buyers[Math.floor(rng.next() * buyers.length)];
 
   // Proposta entre 85% e 130% do valor justo
-  const offer = Math.round(asking * (0.85 + Math.random() * 0.45));
+  const offer = Math.round(asking * (0.85 + rng.next() * 0.45));
 
   const payload: IncomingOfferPayload = { buyerTeamId: buyer.id, buyerName: buyer.name, offer, asking };
 

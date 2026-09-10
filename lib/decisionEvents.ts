@@ -209,6 +209,8 @@ export const decisionEvents: DecisionEvent[] = [
   }
 ];
 
-export function pickRandomEvent(): DecisionEvent {
-  return decisionEvents[Math.floor(Math.random() * decisionEvents.length)];
+import { type Rng, DEFAULT_RNG } from './rng';
+
+export function pickRandomEvent(rng: Rng = DEFAULT_RNG): DecisionEvent {
+  return decisionEvents[Math.floor(rng.next() * decisionEvents.length)];
 }

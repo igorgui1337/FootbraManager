@@ -1,5 +1,6 @@
 import prisma from './prisma';
 import { clampMorale } from './morale';
+import { type Rng, DEFAULT_RNG } from './rng';
 
 // Atributos técnicos que podem evoluir/declinar (além do overall)
 const TECH_ATTRIBUTES = ['finishing', 'shortPass', 'longPass', 'dribbling', 'pace', 'agility', 'mentality', 'heading'];
@@ -14,7 +15,7 @@ const clampAttr = (v: number) => Math.max(1, Math.min(99, v));
  *    reservas estagnam.
  * Gera notícias de EVOLUTION quando o overall de alguém muda.
  */
-export async function processPostMatch(teamId: number, result: 'WIN' | 'DRAW' | 'LOSS') {
+export async function processPostMatch(teamId: number, result: 'WIN' | 'DRAW' | 'LOSS', rng: Rng = DEFAULT_RNG) {
   const team = await prisma.team.findUnique({
     where: { id: teamId },
     include: {
@@ -65,19 +66,19 @@ export async function processPostMatch(teamId: number, result: 'WIN' | 'DRAW' | 
     const minutesFactor = isStarter ? 1.5 : 0.5;
     evolveChance = Math.round(evolveChance * minutesFactor);
     // Declínio não depende de minutos: a idade cobra de todos igualmente
-    const roll = Math.floor(Math.random() * 100) + 1;
+    const roll = Math.floor(rng.next() * 100) + 1;
 
     if (evolveChance > 0 && roll <= evolveChance) {
       // Evolui overall +1 e um atributo técnico aleatório +1 ou +2
       data.overall = clampAttr(attrs.overall + 1);
-      const attr = TECH_ATTRIBUTES[Math.floor(Math.random() * TECH_ATTRIBUTES.length)];
-      const gain = Math.random() < 0.3 ? 2 : 1;
+      const attr = TECH_ATTRIBUTES[Math.floor(rng.next() * TECH_ATTRIBUTES.length)];
+      const gain = rng.next() < 0.3 ? 2 : 1;
       data[attr] = clampAttr((attrs as any)[attr] + gain);
       risers.push(player.name);
     } else if (declineChance > 0 && roll <= declineChance) {
       data.overall = clampAttr(attrs.overall - 1);
       // Veteranos perdem principalmente físico
-      const physAttr = Math.random() < 0.6 ? 'pace' : 'agility';
+      const physAttr = rng.next() < 0.6 ? 'pace' : 'agility';
       data[physAttr] = clampAttr((attrs as any)[physAttr] - 1);
       decliners.push(player.name);
     }

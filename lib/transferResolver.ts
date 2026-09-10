@@ -1,5 +1,6 @@
 import prisma from './prisma';
 import { decideClubResponse } from './transferEngine';
+import { type Rng, DEFAULT_RNG } from './rng';
 
 const formatMoney = (val: number) =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(val);
@@ -10,7 +11,7 @@ const formatMoney = (val: number) =>
  * recebem resposta (aceita / recusa / contraproposta) como notícia na inbox.
  * Retorna true se alguma proposta foi respondida (para interromper o avanço).
  */
-export async function resolvePendingOffers(teamId: number, currentGameDate: Date): Promise<boolean> {
+export async function resolvePendingOffers(teamId: number, currentGameDate: Date, rng: Rng = DEFAULT_RNG): Promise<boolean> {
   const dayStart = new Date(currentGameDate);
   dayStart.setHours(0, 0, 0, 0);
 
@@ -42,7 +43,7 @@ export async function resolvePendingOffers(teamId: number, currentGameDate: Date
     }
 
     const morale = player.attributes?.morale ?? 70;
-    const response = decideClubResponse(offer.offerValue, player.contract.value, morale, player.age);
+    const response = decideClubResponse(offer.offerValue, player.contract.value, morale, player.age, rng);
     const sellerName = player.contract.team.name;
 
     if (response.action === 'ACCEPT') {

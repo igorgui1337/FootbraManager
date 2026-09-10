@@ -2,6 +2,8 @@
 // Etapa 1: proposta ao clube -> aceita / recusa / contraproposta (baseado no valor pedido)
 // Etapa 2: contrato com o jogador -> salário + anos (recusa trava por 72h de jogo)
 
+import { type Rng, DEFAULT_RNG } from './rng';
+
 export const PLAYER_REJECTION_LOCK_HOURS = 72;
 
 // Preço que o clube considera justo. "Boa fase" (moral alto) encarece o jogador.
@@ -30,11 +32,12 @@ export function decideClubResponse(
   offerValue: number,
   baseValue: number,
   morale: number,
-  age: number | null
+  age: number | null,
+  rng: Rng = DEFAULT_RNG
 ): ClubResponse {
   const asking = getAskingPrice(baseValue, morale, age);
   const ratio = offerValue / asking;
-  const roll = Math.random();
+  const roll = rng.next();
 
   if (ratio >= 1) {
     // Proposta cobre o valor pedido: quase sempre aceita
@@ -88,7 +91,8 @@ export function decidePlayerContract(
   contractYears: number,
   currentWage: number,
   morale: number,
-  age: number | null
+  age: number | null,
+  rng: Rng = DEFAULT_RNG
 ): PlayerResponse {
   const expected = getExpectedWage(currentWage, morale, age);
 
@@ -102,7 +106,7 @@ export function decidePlayerContract(
 
   if (score >= 1) return { accepted: true };
 
-  if (score >= 0.9 && Math.random() < 0.35) {
+  if (score >= 0.9 && rng.next() < 0.35) {
     // Perto do esperado: às vezes aceita mesmo assim
     return { accepted: true };
   }

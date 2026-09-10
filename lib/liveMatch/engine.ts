@@ -6,6 +6,7 @@
 // ============================================================
 
 import { moraleOvrModifier } from '../morale';
+import { type Rng, defaultRng, DEFAULT_RNG } from '../rng';
 
 // ---------- Tipos ----------
 
@@ -109,11 +110,20 @@ export type MatchState = {
   ball: { x: number; y: number };
   lastPossession: Side;
   events: MatchEvent[];
+  // RNG determinístico do próprio jogo. Em produção usa Math.random via
+  // DEFAULT_RNG; em testes de paridade (ver docs/MIGRATION_PARITY.md) é
+  // substituído por Mulberry32(seed) para reproduzir sequências exatas.
+  rng: Rng;
 };
 
 // ---------- Utilidades ----------
 
-const rnd = () => Math.random();
+// RNG "corrente" — apontado para state.rng no início de cada função pública
+// que consome MatchState (stepMinute / applyShout / substitute / runAiForSide).
+// Trocar aqui vira determinístico para toda a partida sem propagar rng em cada
+// helper interno (o motor tem ~30 chamadas a rnd()).
+let __currentRng: Rng = DEFAULT_RNG;
+const rnd = () => __currentRng.next();
 const pick = <T,>(arr: T[]): T => arr[Math.floor(rnd() * arr.length)];
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -252,7 +262,7 @@ export function createTeam(
   };
 }
 
-export function createMatchState(home: SimTeam, away: SimTeam): MatchState {
+export function createMatchState(home: SimTeam, away: SimTeam, rng: Rng = defaultRng()): MatchState {
   return {
     minute: 0,
     phase: 'PRE',
@@ -260,6 +270,7 @@ export function createMatchState(home: SimTeam, away: SimTeam): MatchState {
     ball: { x: 50, y: 50 },
     lastPossession: 'home',
     events: [],
+    rng,
   };
 }
 
@@ -278,6 +289,7 @@ const SHOUT_DURATION = 8;   // minutos de jogo
 const SHOUT_COOLDOWN = 5;   // minutos entre gritos
 
 export function applyShout(state: MatchState, side: Side, shout: ShoutId): { ok: boolean; msg: string } {
+  __currentRng = state.rng;
   const team = side === 'home' ? state.home : state.away;
   if (state.minute < team.shoutCooldownUntil) {
     return { ok: false, msg: `Aguarde ${team.shoutCooldownUntil - state.minute} min para gritar de novo.` };
@@ -437,6 +449,7 @@ const T = {
 // ---------- Substituições ----------
 
 export function substitute(state: MatchState, side: Side, outId: number, inId: number): { ok: boolean; msg: string } {
+  __currentRng = state.rng;
   const team = side === 'home' ? state.home : state.away;
   if (team.subsLeft <= 0) return { ok: false, msg: 'Limite de 5 substituições atingido.' };
   const out = team.players.find(p => p.id === outId);
@@ -762,6 +775,7 @@ function smoothSegments(start: { x: number; y: number }, raw: BallSegment[]): Ba
 // ---------- Tick principal: 1 minuto ----------
 
 export function stepMinute(state: MatchState): MinuteResult {
+  __currentRng = state.rng;
   state.minute++;
   const minute = state.minute;
   const events: MatchEvent[] = [];
@@ -903,6 +917,7 @@ export function stepMinute(state: MatchState): MinuteResult {
 
 // IA de substituição para o lado controlado pelo computador (chamada pela UI)
 export function runAiForSide(state: MatchState, side: Side) {
+  __currentRng = state.rng;
   if ([58, 62, 68, 74, 80].includes(state.minute)) {
     aiSubs(state, side);
   }
