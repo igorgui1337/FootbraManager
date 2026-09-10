@@ -11,6 +11,7 @@
 import prisma from './prisma';
 import { generateCalendar } from './calendarGenerator';
 import { clampFanMood } from './stadium';
+import { type Rng, DEFAULT_RNG } from './rng';
 
 const fmt = (v: number) =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(v);
@@ -30,7 +31,7 @@ function prizeForPosition(pos: number, totalTeams: number): number {
 }
 
 // Retorna true se a temporada terminou e a virada foi processada.
-export async function processSeasonEndIfOver(saveGameId: string, teamId: number): Promise<boolean> {
+export async function processSeasonEndIfOver(saveGameId: string, teamId: number, rng: Rng = DEFAULT_RNG): Promise<boolean> {
   const remaining = await prisma.match.count({
     where: { saveGameId, played: false },
   });
@@ -102,7 +103,7 @@ export async function processSeasonEndIfOver(saveGameId: string, teamId: number)
       data.overall = Math.min(95, attrs.overall + 2);
       data.pace = Math.min(95, attrs.pace + 1);
     } else if (age <= 29) {
-      if (Math.random() < 0.5) data.overall = Math.min(95, attrs.overall + 1);
+      if (rng.next() < 0.5) data.overall = Math.min(95, attrs.overall + 1);
     } else if (age >= 31) {
       data.overall = Math.max(30, attrs.overall - 2);
       data.pace = Math.max(30, attrs.pace - 2);
@@ -135,13 +136,13 @@ export async function processSeasonEndIfOver(saveGameId: string, teamId: number)
   }
 
   // ---------- Base revela promessas ----------
-  const youthCount = 1 + Math.floor(Math.random() * 2);
+  const youthCount = 1 + Math.floor(rng.next() * 2);
   const revealed: string[] = [];
   for (let i = 0; i < youthCount; i++) {
-    const id = 90_000_000 + Math.floor(Math.random() * 9_999_999);
-    const name = `${YOUTH_FIRST[Math.floor(Math.random() * YOUTH_FIRST.length)]} ${YOUTH_LAST[Math.floor(Math.random() * YOUTH_LAST.length)]}`;
-    const position = POSITIONS[Math.floor(Math.random() * POSITIONS.length)];
-    const rand = (lo: number, hi: number) => lo + Math.floor(Math.random() * (hi - lo + 1));
+    const id = 90_000_000 + Math.floor(rng.next() * 9_999_999);
+    const name = `${YOUTH_FIRST[Math.floor(rng.next() * YOUTH_FIRST.length)]} ${YOUTH_LAST[Math.floor(rng.next() * YOUTH_LAST.length)]}`;
+    const position = POSITIONS[Math.floor(rng.next() * POSITIONS.length)];
+    const rand = (lo: number, hi: number) => lo + Math.floor(rng.next() * (hi - lo + 1));
     const overall = rand(54, 68);
     try {
       await prisma.player.create({

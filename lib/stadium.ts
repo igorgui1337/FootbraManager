@@ -4,6 +4,8 @@
 // de Finanças (preço do ingresso e ampliação do estádio).
 // ============================================================
 
+import { type Rng, DEFAULT_RNG } from './rng';
+
 export type StadiumLevel = {
   level: number;
   capacity: number;
@@ -32,11 +34,11 @@ export function computeAttendance(
   capacity: number,
   ticketPrice: number,
   fanMood: number,
-  rnd: () => number = Math.random
+  rng: Rng = DEFAULT_RNG
 ): { attendance: number; income: number } {
   const moodFactor = 0.30 + fanMood / 160;                       // 30..100 => 0.49..0.925
   const priceFactor = Math.min(1.1, Math.max(0.25, 1.25 - ticketPrice / 55));
-  const variance = 0.92 + rnd() * 0.16;
+  const variance = 0.92 + rng.next() * 0.16;
   const attendance = Math.min(capacity, Math.round(capacity * moodFactor * priceFactor * variance));
   return { attendance, income: Math.round(attendance * ticketPrice) };
 }

@@ -14,20 +14,30 @@ See `FOOTBRA_PROJECT.md` (architecture + roadmap) and `CHANGELOG.md` (developmen
 npm run dev      # Next.js dev server (App Router)
 npm run build    # production build
 npm run start    # serve production build
-npm run seed     # tsx scripts/seed-database.ts — populate SQLite from API-Sports
+npm run import:soccerwiki  # tsx scripts/import-soccerwiki.ts — import CSVs scraped from SoccerWiki
+npm run seed               # tsx scripts/seed-database.ts — populate SQLite from API-Sports (alternate path)
 npx prisma migrate dev     # apply schema changes / create migration
 npx prisma generate        # regenerate Prisma client after schema edits
 npx prisma studio          # inspect the DB
 npx tsx scripts/check_db.ts   # ad-hoc DB inspection
 ```
 
-There is no test suite or configured lint script (ESLint is installed; run `npx eslint .` if needed).
+Node 18.18+ required. There is no test suite or configured lint script (ESLint is installed; run `npx eslint .` if needed).
+
+`prisma/dev.db` is **committed to the repo already populated with leagues/teams/players** — the app is playable straight after `npm install && npx prisma generate`. Don't re-run the importer unless you specifically want to refresh the source data.
 
 ## Environment
 
 `.env` requires:
 - `DATABASE_URL` — SQLite connection (points at `dev.db`).
-- `API_SPORTS_KEY` — key for `v3.football.api-sports.io`, used **only** by the seed script to import real leagues/teams/players. The running app does not call the API.
+- `API_SPORTS_KEY` — key for `v3.football.api-sports.io`, used **only** by `npm run seed`. The SoccerWiki importer and the running app do not call any API.
+
+## Data import (two paths)
+
+There are two ways to populate the DB. The shipped `prisma/dev.db` was built with path (A):
+
+- **(A) SoccerWiki scrape → CSV → import** (current). `python scripts/scrape_soccerwiki.py` writes `sheets/ligas.csv`, `sheets/clubes.csv`, `sheets/jogadores.csv`; then `npm run import:soccerwiki` loads them. **Destructive** — the importer deletes every `League`/`Team`/`Player` row *and all game state* (`SaveGame`, `Match`, `News`, ...) before inserting. Back up `dev.db` first if any career matters. SoccerWiki doesn't expose the 8 technical attributes, so they're **derived** from overall + position at import time (`scripts/generateAttributes.ts` can also backfill existing players).
+- **(B) API-Sports seed** (`npm run seed`). Alternate path. Edit `TOP_LEAGUES_IDS` / `SEASON` in `scripts/seed-database.ts`; consumes API quota.
 
 ## Stack & Architecture
 

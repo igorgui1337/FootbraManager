@@ -1,15 +1,16 @@
 import prisma from './prisma';
 import { pickRandomEvent } from './decisionEvents';
 import { clampMorale } from './morale';
+import { type Rng, DEFAULT_RNG } from './rng';
 
 // Gera eventos aleatórios para o time do usuário.
 // Retorna 'NONE' (nada), 'NEWS' (notícia simples) ou 'DECISION' (evento RPG que exige escolha).
 export type GeneratedEvent = 'NONE' | 'NEWS' | 'DECISION';
 
-export async function generateRandomNews(teamId: number, isDaily: boolean = false): Promise<GeneratedEvent> {
+export async function generateRandomNews(teamId: number, isDaily: boolean = false, rng: Rng = DEFAULT_RNG): Promise<GeneratedEvent> {
   // Diário: rola 1-1000 (eventos raros no dia a dia). Pós-jogo: 1-100.
   const maxChance = isDaily ? 1000 : 100;
-  const chance = Math.floor(Math.random() * maxChance) + 1;
+  const chance = Math.floor(rng.next() * maxChance) + 1;
 
   if (chance > 40) return 'NONE';
 
@@ -24,7 +25,7 @@ export async function generateRandomNews(teamId: number, isDaily: boolean = fals
 
   if (!team || team.contracts.length === 0) return 'NONE';
 
-  const randomContractIndex = Math.floor(Math.random() * team.contracts.length);
+  const randomContractIndex = Math.floor(rng.next() * team.contracts.length);
   const randomPlayer = team.contracts[randomContractIndex].player;
 
   if (chance <= 12) {
@@ -71,7 +72,7 @@ export async function generateRandomNews(teamId: number, isDaily: boolean = fals
     }
   } else if (chance <= 28) {
     // Ação da Diretoria (Patrocínio / Bônus)
-    const bonus = Math.floor(Math.random() * 5000000) + 1000000;
+    const bonus = Math.floor(rng.next() * 5000000) + 1000000;
     const formattedBonus = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(bonus);
 
     await prisma.news.create({
@@ -104,7 +105,7 @@ export async function generateRandomNews(teamId: number, isDaily: boolean = fals
     });
     if (pending) return 'NONE';
 
-    const event = pickRandomEvent();
+    const event = pickRandomEvent(rng);
     const playerName = event.needsPlayer ? randomPlayer.name : '';
     const fill = (text: string) => text.replace(/\{player\}/g, playerName);
 

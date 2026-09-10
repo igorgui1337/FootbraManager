@@ -5,6 +5,8 @@
 // O usuário só descobre pela reação do vestiário.
 // ============================================================
 
+import { type Rng, DEFAULT_RNG } from '../rng';
+
 export type TalkPhase = 'PRE' | 'HALF' | 'FINAL';
 
 export type TalkOption = {
@@ -72,13 +74,13 @@ const REACTIONS = {
   ],
 };
 
-const pickText = (arr: string[]) => arr[Math.floor(Math.random() * arr.length)];
+const pickText = (arr: string[], rng: Rng) => arr[Math.floor(rng.next() * arr.length)];
 
 // ---------- Resolução (efeito oculto) ----------
 // affinity: quão adequada é a opção ao contexto (-1..+1). O resultado
 // final ainda tem um dado de sorte influenciado pela mentalidade média.
 
-export function resolveTalk(phase: TalkPhase, optionId: string, ctx: TalkContext): TalkResult {
+export function resolveTalk(phase: TalkPhase, optionId: string, ctx: TalkContext, rng: Rng = DEFAULT_RNG): TalkResult {
   let affinity = 0;
 
   if (phase === 'PRE' || phase === 'HALF') {
@@ -116,16 +118,16 @@ export function resolveTalk(phase: TalkPhase, optionId: string, ctx: TalkContext
     }
 
     // Dado de sorte temperado pela mentalidade
-    const luck = (Math.random() - 0.5) * (1.2 - ctx.avgMentality * 0.006);
+    const luck = (rng.next() - 0.5) * (1.2 - ctx.avgMentality * 0.006);
     const score = affinity + luck;
 
     if (score > 0.45) {
-      return { perfMod: phase === 'PRE' ? 2 : 3, moraleDelta: 2, reaction: pickText(REACTIONS.great), quality: 'great' };
+      return { perfMod: phase === 'PRE' ? 2 : 3, moraleDelta: 2, reaction: pickText(REACTIONS.great, rng), quality: 'great' };
     }
     if (score > -0.05) {
-      return { perfMod: 1, moraleDelta: 0, reaction: pickText(REACTIONS.ok), quality: 'ok' };
+      return { perfMod: 1, moraleDelta: 0, reaction: pickText(REACTIONS.ok, rng), quality: 'ok' };
     }
-    return { perfMod: -2, moraleDelta: -2, reaction: pickText(REACTIONS.bad), quality: 'bad' };
+    return { perfMod: -2, moraleDelta: -2, reaction: pickText(REACTIONS.bad, rng), quality: 'bad' };
   }
 
   // ---- FINAL: só mexe na moral pós-jogo ----
@@ -134,24 +136,24 @@ export function resolveTalk(phase: TalkPhase, optionId: string, ctx: TalkContext
 
   switch (optionId) {
     case 'elogiar':
-      if (won) return { perfMod: 0, moraleDelta: 4, reaction: pickText(REACTIONS.great), quality: 'great' };
-      if (lost) return Math.random() < 0.5
+      if (won) return { perfMod: 0, moraleDelta: 4, reaction: pickText(REACTIONS.great, rng), quality: 'great' };
+      if (lost) return rng.next() < 0.5
         ? { perfMod: 0, moraleDelta: 1, reaction: 'O grupo agradece o apoio mesmo na derrota.', quality: 'ok' }
         : { perfMod: 0, moraleDelta: -1, reaction: 'Elogio após derrota? Alguns acharam deboche... 😒', quality: 'bad' };
-      return { perfMod: 0, moraleDelta: 2, reaction: pickText(REACTIONS.ok), quality: 'ok' };
+      return { perfMod: 0, moraleDelta: 2, reaction: pickText(REACTIONS.ok, rng), quality: 'ok' };
     case 'cobrar':
       if (lost && ctx.avgMentality > 60) return { perfMod: 0, moraleDelta: 1, reaction: 'Cobrança dura, mas o grupo maduro absorveu o recado.', quality: 'ok' };
       if (lost) return { perfMod: 0, moraleDelta: -3, reaction: 'A bronca pesou. O vestiário saiu de cabeça baixa. 😞', quality: 'bad' };
       if (won) return { perfMod: 0, moraleDelta: -2, reaction: 'Cobrar depois de uma vitória? O time não entendeu nada... 😕', quality: 'bad' };
-      return { perfMod: 0, moraleDelta: -1, reaction: pickText(REACTIONS.bad), quality: 'bad' };
+      return { perfMod: 0, moraleDelta: -1, reaction: pickText(REACTIONS.bad, rng), quality: 'bad' };
     case 'consolar':
       if (lost) return { perfMod: 0, moraleDelta: 2, reaction: 'O gesto do Mister blindou o grupo. Cabeças erguidas. 🫂', quality: 'great' };
-      return { perfMod: 0, moraleDelta: 0, reaction: pickText(REACTIONS.ok), quality: 'ok' };
+      return { perfMod: 0, moraleDelta: 0, reaction: pickText(REACTIONS.ok, rng), quality: 'ok' };
     case 'silencio':
       if (lost && ctx.avgMentality > 65) return { perfMod: 0, moraleDelta: 1, reaction: 'O silêncio disse tudo. O grupo entendeu a mensagem.', quality: 'ok' };
       if (lost) return { perfMod: 0, moraleDelta: -2, reaction: 'O silêncio gelou o vestiário. Clima péssimo. 🥶', quality: 'bad' };
       return { perfMod: 0, moraleDelta: 0, reaction: 'Jogo encerrado sem discurso. Segue a vida.', quality: 'ok' };
   }
 
-  return { perfMod: 0, moraleDelta: 0, reaction: pickText(REACTIONS.ok), quality: 'ok' };
+  return { perfMod: 0, moraleDelta: 0, reaction: pickText(REACTIONS.ok, rng), quality: 'ok' };
 }
